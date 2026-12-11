@@ -1,0 +1,2206 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>GIZOPIA — Monopoli Gizi Seimbang</title>
+  <!-- Memuat Tailwind CSS untuk tata letak responsif dan modern -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Memuat Google Fonts Fredoka & Plus Jakarta Sans -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    /* ==================== VARIABEL KAMERA 3D & PALET WARNA ==================== */
+    :root {
+      --bg-cream: #FFF8EB;
+      --ink-dark: #0F172A;
+      --board-tilt: 32deg;
+      --board-rot: 0deg;
+      --board-pan-x: 0px;
+      --board-pan-y: 0px;
+      --board-zoom: 1;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      font-family: 'Plus Jakarta Sans', sans-serif;
+      background-color: var(--bg-cream);
+      color: var(--ink-dark);
+      background-image:
+        radial-gradient(circle at 10% 12%, rgba(16, 185, 129, 0.28), transparent 34%),
+        radial-gradient(circle at 90% 15%, rgba(249, 115, 22, 0.26), transparent 36%),
+        radial-gradient(circle at 15% 88%, rgba(236, 72, 153, 0.22), transparent 38%),
+        radial-gradient(circle at 85% 85%, rgba(59, 130, 246, 0.24), transparent 40%),
+        radial-gradient(#F59E0B 1.2px, transparent 1.2px);
+      background-size: 100% 100%, 100% 100%, 100% 100%, 100% 100%, 24px 24px;
+      overflow-x: hidden;
+    }
+
+    h1, h2, h3, .font-display {
+      font-family: 'Fredoka', sans-serif;
+    }
+
+    /* ==================== PANGGUNG PAPAN 3D & PERSPEKTIF ==================== */
+    .board-stage {
+      perspective: 1450px;
+      perspective-origin: 50% 34%;
+      padding: 22px 10px 44px 10px;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      overflow: hidden;
+      cursor: grab;
+      touch-action: none;
+      border-radius: 28px;
+      background:
+        radial-gradient(circle at 50% 45%, rgba(254, 240, 138, 0.45), rgba(16, 185, 129, 0.18) 52%, rgba(244, 63, 94, 0.14) 85%, rgba(15, 23, 42, 0.15) 100%),
+        repeating-linear-gradient(45deg, rgba(251, 191, 36, 0.06) 0px, rgba(251, 191, 36, 0.06) 12px, rgba(16, 185, 129, 0.06) 12px, rgba(16, 185, 129, 0.06) 24px);
+      border: 3px solid #0F172A;
+      box-shadow: inset 0 4px 24px rgba(15, 23, 42, 0.16), 0 8px 0 #0F172A;
+      position: relative;
+    }
+
+    .board-stage.dragging {
+      cursor: grabbing;
+    }
+
+    /* Papan Grid 8x8 dengan ketebalan 3D berlapis */
+    .monogizi-board-3d {
+      display: grid;
+      grid-template-columns: repeat(8, minmax(0, 1fr));
+      grid-template-rows: repeat(8, minmax(0, 1fr));
+      aspect-ratio: 1 / 1;
+      width: 100%;
+      max-width: 780px;
+      background: linear-gradient(135deg, #FFFBEB 0%, #FEF3C7 35%, #ECFDF5 70%, #E0F2FE 100%);
+      border: 7px solid #0F172A;
+      border-radius: 26px;
+      transform-style: preserve-3d;
+      transform:
+        translate3d(var(--board-pan-x), var(--board-pan-y), 0px)
+        scale(var(--board-zoom))
+        rotateX(var(--board-tilt))
+        rotateZ(var(--board-rot));
+      transition: transform 0.55s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.45s ease;
+      box-shadow:
+        0 6px 0 #D97706,
+        0 12px 0 #B45309,
+        0 18px 0 #78350F,
+        0 24px 0 #0F172A,
+        0 44px 68px rgba(15, 23, 42, 0.48);
+      position: relative;
+    }
+
+    .board-stage.is-dragging .monogizi-board-3d {
+      transition: box-shadow 0.2s ease;
+    }
+
+    .board-stage.flat-view {
+      perspective: none;
+      padding: 10px 6px 18px 6px;
+      cursor: default;
+      touch-action: auto;
+    }
+
+    .board-stage.flat-view .monogizi-board-3d {
+      transform: translate3d(0px, 0px, 0px) scale(var(--board-zoom)) rotateX(0deg) rotateZ(0deg);
+      box-shadow: 0 10px 0 #0F172A, 0 22px 34px rgba(15, 23, 42, 0.24);
+    }
+
+    /* Arena Tengah Isi Piringku & Dadu 3D */
+    .board-center {
+      grid-column: 2 / 8;
+      grid-row: 2 / 8;
+      background:
+        radial-gradient(circle at 18% 18%, rgba(253, 224, 71, 0.78), transparent 48%),
+        radial-gradient(circle at 82% 22%, rgba(244, 114, 182, 0.45), transparent 48%),
+        radial-gradient(circle at 22% 82%, rgba(56, 189, 248, 0.48), transparent 50%),
+        radial-gradient(circle at 80% 80%, rgba(52, 211, 153, 0.65), transparent 52%),
+        linear-gradient(145deg, #FFFFFF 0%, #FFFBEB 50%, #F0FDF4 100%);
+      border: 3.5px solid #0F172A;
+      border-radius: 20px;
+      margin: 6px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: 10px;
+      position: relative;
+      box-shadow:
+        inset 0 4px 16px rgba(15, 23, 42, 0.14),
+        0 6px 14px rgba(15, 23, 42, 0.12);
+      transform-style: preserve-3d;
+    }
+
+    /* ==================== PETAK PAPAN & ZONA AMAN PION ==================== */
+    .board-tile {
+      border: 1.5px solid #0F172A;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      position: relative;
+      cursor: pointer;
+      transition: transform 0.2s ease, box-shadow 0.2s ease;
+      user-select: none;
+      transform-style: preserve-3d;
+      overflow: hidden;
+      box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.75), inset 0 -1px 4px rgba(15, 23, 42, 0.14);
+    }
+
+    .board-tile:hover {
+      z-index: 30;
+      box-shadow: inset 0 0 0 2.5px #10B981, 0 12px 24px rgba(15, 23, 42, 0.32);
+    }
+
+    /* Motif dekoratif halus agar setiap petak kaya tekstur & tidak polosan */
+    .tile-pattern-dots {
+      background-image: radial-gradient(rgba(255, 255, 255, 0.65) 1.5px, transparent 1.5px);
+      background-size: 9px 9px;
+    }
+
+    .tile-pattern-stripes {
+      background-image: repeating-linear-gradient(
+        -45deg,
+        rgba(255, 255, 255, 0.28) 0px,
+        rgba(255, 255, 255, 0.28) 5px,
+        transparent 5px,
+        transparent 10px
+      );
+    }
+
+    .tile-pattern-grid {
+      background-image:
+        linear-gradient(to right, rgba(255, 255, 255, 0.35) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(255, 255, 255, 0.35) 1px, transparent 1px);
+      background-size: 11px 11px;
+    }
+
+    .tile-active-highlight {
+      box-shadow:
+        inset 0 0 0 3.5px #F59E0B,
+        0 0 24px rgba(245, 158, 11, 0.95),
+        0 0 40px rgba(236, 72, 153, 0.55) !important;
+      z-index: 25;
+    }
+
+    .safe-pawn-zone {
+      min-height: 24px;
+      background: linear-gradient(180deg, rgba(255, 255, 255, 0.88) 0%, rgba(226, 232, 240, 0.96) 100%);
+      border-top: 1.5px solid rgba(15, 23, 42, 0.35);
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: center;
+      gap: 2px;
+      padding: 2px;
+      transform-style: preserve-3d;
+      position: relative;
+      z-index: 5;
+    }
+
+    @media (min-width: 640px) {
+      .safe-pawn-zone {
+        min-height: 29px;
+        gap: 3px;
+      }
+    }
+
+    /* ==================== FIGUR PION 3D BERDIRI ==================== */
+    .pawn-3d {
+      display: inline-flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: flex-end;
+      position: relative;
+      transform-style: preserve-3d;
+      transform: translateZ(12px) rotateX(calc(var(--board-tilt) * -0.62)) rotateZ(calc(var(--board-rot) * -0.45));
+      transition: transform 0.25s cubic-bezier(0.34, 1.56, 0.64, 1);
+      z-index: 40;
+    }
+
+    .board-stage.flat-view .pawn-3d {
+      transform: translateZ(0px) rotateX(0deg) rotateZ(0deg);
+    }
+
+    .pawn-head {
+      width: 20px;
+      height: 20px;
+      border-radius: 9999px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 12px;
+      line-height: 1;
+      border: 2px solid #0F172A;
+      box-shadow:
+        inset -2px -2px 4px rgba(0, 0, 0, 0.28),
+        inset 2px 2px 4px rgba(255, 255, 255, 0.65),
+        0 2px 0 #0F172A,
+        0 6px 10px rgba(0, 0, 0, 0.42);
+      z-index: 3;
+    }
+
+    .pawn-stem {
+      width: 10px;
+      height: 5px;
+      margin-top: -2px;
+      border-left: 1.5px solid #0F172A;
+      border-right: 1.5px solid #0F172A;
+      z-index: 2;
+    }
+
+    .pawn-pedestal {
+      width: 19px;
+      height: 6px;
+      border-radius: 9999px;
+      margin-top: -1px;
+      border: 1.5px solid #0F172A;
+      box-shadow:
+        inset 0 1px 2px rgba(255, 255, 255, 0.6),
+        0 3px 5px rgba(0, 0, 0, 0.5);
+      z-index: 1;
+    }
+
+    @media (min-width: 640px) {
+      .pawn-head {
+        width: 25px;
+        height: 25px;
+        font-size: 14px;
+      }
+      .pawn-stem {
+        width: 12px;
+        height: 6px;
+      }
+      .pawn-pedestal {
+        width: 23px;
+        height: 7px;
+      }
+    }
+
+    @keyframes pawnHop {
+      0%, 100% {
+        transform: translateZ(12px) translateY(0) scale(1.12) rotateX(calc(var(--board-tilt) * -0.62)) rotateZ(calc(var(--board-rot) * -0.45));
+      }
+      50% {
+        transform: translateZ(34px) translateY(-13px) scale(1.32) rotateX(calc(var(--board-tilt) * -0.62)) rotateZ(calc(var(--board-rot) * -0.45));
+      }
+    }
+
+    .pawn-hopping {
+      animation: pawnHop 0.22s ease-out;
+    }
+
+    @keyframes pawnActivePulse {
+      0%, 100% {
+        transform: translateZ(14px) translateY(0) scale(1.18) rotateX(calc(var(--board-tilt) * -0.62)) rotateZ(calc(var(--board-rot) * -0.45));
+      }
+      50% {
+        transform: translateZ(22px) translateY(-5px) scale(1.26) rotateX(calc(var(--board-tilt) * -0.62)) rotateZ(calc(var(--board-rot) * -0.45));
+      }
+    }
+
+    .pawn-current {
+      animation: pawnActivePulse 1.05s infinite ease-in-out;
+      filter: drop-shadow(0 0 9px rgba(250, 204, 21, 1));
+    }
+
+    .board-stage.flat-view .pawn-current {
+      animation: none;
+      transform: scale(1.22);
+      filter: drop-shadow(0 2px 7px rgba(245, 158, 11, 0.95));
+    }
+
+    /* ==================== RUMAH HAK MILIK 3D ==================== */
+    .house-3d-dock {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 2px;
+      min-height: 16px;
+      transform: translateZ(8px);
+    }
+
+    @keyframes housePopIn {
+      0% { transform: scale(0) translateY(8px); opacity: 0; }
+      70% { transform: scale(1.32) translateY(-2px); opacity: 1; }
+      100% { transform: scale(1) translateY(0); opacity: 1; }
+    }
+
+    .house-3d-item {
+      animation: housePopIn 0.35s cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
+      filter: drop-shadow(0 3px 4px rgba(15, 23, 42, 0.6));
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    /* ==================== DADU 3D BERANIMASI ==================== */
+    .die-3d-box {
+      background: radial-gradient(circle at 30% 25%, #FFFFFF 0%, #FEF08A 55%, #F59E0B 100%);
+      border: 2.5px solid #0F172A;
+      box-shadow:
+        inset 2px 2px 4px rgba(255, 255, 255, 0.85),
+        inset -2px -2px 4px rgba(180, 83, 9, 0.35),
+        0 4px 0 #0F172A,
+        0 8px 16px rgba(15, 23, 42, 0.34);
+      transition: transform 0.2s ease;
+    }
+
+    @keyframes diceTumble3D {
+      0% { transform: rotateX(0deg) rotateY(0deg) rotateZ(0deg) scale(1); }
+      25% { transform: rotateX(180deg) rotateY(90deg) rotateZ(-24deg) scale(1.22); }
+      50% { transform: rotateX(360deg) rotateY(180deg) rotateZ(24deg) scale(1.16); }
+      75% { transform: rotateX(540deg) rotateY(270deg) rotateZ(-18deg) scale(1.22); }
+      100% { transform: rotateX(720deg) rotateY(360deg) rotateZ(0deg) scale(1); }
+    }
+
+    .dice-rolling {
+      animation: diceTumble3D 0.42s ease-in-out infinite;
+    }
+
+    /* Custom colorful scrollbar */
+    ::-webkit-scrollbar { width: 7px; height: 7px; }
+    ::-webkit-scrollbar-track { background: #FEF3C7; border-radius: 8px; }
+    ::-webkit-scrollbar-thumb { background: linear-gradient(180deg, #F59E0B, #EC4899); border-radius: 8px; }
+    ::-webkit-scrollbar-thumb:hover { background: #D97706; }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- BILAH NAVIGASI ATAS -->
+  <header class="sticky top-0 z-40 bg-gradient-to-r from-emerald-600 via-teal-600 to-indigo-700 text-white border-b-4 border-slate-950 shadow-xl">
+    <div class="max-w-7xl mx-auto px-3 sm:px-6 py-2.5 flex flex-wrap items-center justify-between gap-2">
+      <div class="flex items-center gap-2.5">
+        <div class="w-11 h-11 rounded-2xl bg-gradient-to-br from-amber-300 via-orange-400 to-rose-500 text-slate-950 flex items-center justify-center font-display text-2xl font-bold border-2 border-slate-950 shadow-[0_3px_0_#0F172A]">
+          🥗
+        </div>
+        <div>
+          <div class="flex items-center gap-2">
+            <h1 class="font-display text-xl sm:text-2xl font-bold tracking-wide text-amber-200 drop-shadow">GIZOPIA</h1>
+            <span class="hidden sm:inline-block text-[11px] font-extrabold px-2.5 py-0.5 rounded-full bg-gradient-to-r from-pink-500 to-amber-400 text-slate-950 border border-slate-950 shadow-xs">
+              Papan Gizi Interaktif
+            </span>
+          </div>
+          <p class="text-[11px] text-emerald-50 font-medium hidden md:block">
+            Kumpulkan Aset Pangan • Bangun Rumah 3D • Raih Token Piring Lengkap
+          </p>
+        </div>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-1.5 sm:gap-2">
+        <div id="timerBadge" class="px-3 py-1.5 rounded-xl bg-gradient-to-r from-amber-300 to-yellow-400 text-slate-950 font-extrabold text-xs sm:text-sm border-2 border-slate-950 shadow-[0_2px_0_#0F172A] flex items-center gap-1.5">
+          <span>⏱️</span>
+          <span id="timerDisplay">30:00</span>
+        </div>
+
+        <button type="button" onclick="openRulesModal()" class="px-2.5 sm:px-3 py-1.5 rounded-xl bg-gradient-to-r from-sky-300 to-cyan-400 hover:from-sky-200 hover:to-cyan-300 text-slate-950 font-extrabold text-xs sm:text-sm border-2 border-slate-950 shadow-[0_2px_0_#0F172A] transition cursor-pointer">
+          📖 Panduan
+        </button>
+
+        <button type="button" onclick="downloadStandaloneHTML()" class="px-2.5 sm:px-3 py-1.5 rounded-xl bg-gradient-to-r from-lime-300 to-emerald-400 hover:from-lime-200 hover:to-emerald-300 text-slate-950 font-extrabold text-xs sm:text-sm border-2 border-slate-950 shadow-[0_2px_0_#0F172A] transition cursor-pointer" title="Simpan salinan game mandiri untuk dibuka selamanya kapan saja">
+          💾 Simpan (.html)
+        </button>
+
+        <button type="button" onclick="finishGameAndShowWinner()" class="px-2.5 sm:px-3 py-1.5 rounded-xl bg-gradient-to-r from-rose-500 to-pink-600 hover:from-rose-400 hover:to-pink-500 text-white font-extrabold text-xs sm:text-sm border-2 border-slate-950 shadow-[0_2px_0_#0F172A] transition cursor-pointer">
+          🏆 Selesai
+        </button>
+
+        <button type="button" onclick="confirmRestartSetup()" class="px-2.5 sm:px-3 py-1.5 rounded-xl bg-amber-100 hover:bg-white text-slate-950 font-extrabold text-xs sm:text-sm border-2 border-slate-950 shadow-[0_2px_0_#0F172A] transition cursor-pointer">
+          🔄 Pengaturan
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- NOTIFIKASI BANNER MENGAMBANG -->
+  <div id="toastBanner" class="fixed top-16 left-1/2 -translate-x-1/2 z-50 pointer-events-none transition-all duration-300 opacity-0 -translate-y-3 max-w-[92vw]">
+    <div id="toastContent" class="px-4 py-2.5 rounded-2xl bg-gradient-to-r from-slate-900 via-indigo-950 to-slate-900 text-amber-200 border-2 border-amber-400 shadow-2xl font-bold text-xs sm:text-sm text-center"></div>
+  </div>
+
+  <!-- WADAH UTAMA -->
+  <main class="flex-1 max-w-7xl w-full mx-auto px-2 sm:px-6 py-3 sm:py-5">
+
+    <!-- ==================== 1. LAYAR PENGATURAN AWAL ==================== -->
+    <section id="setupScreen" class="max-w-4xl mx-auto bg-gradient-to-br from-white via-amber-50/70 to-emerald-50/70 rounded-3xl border-4 border-slate-900 shadow-[0_12px_0_#0F172A] p-4 sm:p-7">
+      <div class="text-center mb-6">
+        <div class="inline-flex items-center gap-2 px-4 py-1 rounded-full bg-gradient-to-r from-emerald-300 via-amber-300 to-pink-300 text-slate-950 font-extrabold text-xs border-2 border-slate-900 shadow-xs mb-2">
+          🎲 PERMAINAN PAPAN EDUKASI GIZI SEIMBANG 3D
+        </div>
+        <h2 class="font-display text-2xl sm:text-4xl font-bold text-slate-900">
+          Pengaturan Permainan <span class="bg-gradient-to-r from-emerald-600 via-teal-600 to-indigo-600 bg-clip-text text-transparent">GIZOPIA</span>
+        </h2>
+        <p class="text-slate-700 text-xs sm:text-sm mt-1 max-w-2xl mx-auto font-medium">
+          Atur jumlah pemain (2–6), pilih pion karakter pangan warna-warni, tentukan fokus isi materi gizi, lalu mulai petualangan gizi secara langsung!
+        </p>
+      </div>
+
+      <!-- Pilihan Jumlah Pemain, Materi & Waktu -->
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6">
+        <div class="bg-gradient-to-br from-amber-200 via-orange-100 to-yellow-100 p-3.5 rounded-2xl border-2 border-slate-900 shadow-[0_3px_0_#0F172A]">
+          <label for="playerCountSelect" class="block text-xs font-extrabold uppercase tracking-wider text-slate-900 mb-1.5">
+            👥 Jumlah Pemain (2–6)
+          </label>
+          <select id="playerCountSelect" onchange="renderPlayerSetupInputs()" class="w-full px-3 py-2 rounded-xl bg-white border-2 border-slate-900 font-bold text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-500">
+            <option value="2">2 Pemain</option>
+            <option value="3">3 Pemain</option>
+            <option value="4" selected>4 Pemain</option>
+            <option value="5">5 Pemain</option>
+            <option value="6">6 Pemain</option>
+          </select>
+        </div>
+
+        <div class="bg-gradient-to-br from-emerald-200 via-teal-100 to-cyan-100 p-3.5 rounded-2xl border-2 border-slate-900 shadow-[0_3px_0_#0F172A]">
+          <label for="difficultySelect" class="block text-xs font-extrabold uppercase tracking-wider text-slate-900 mb-1.5">
+            🧠 Fokus Isi Materi Soal
+          </label>
+          <select id="difficultySelect" onchange="updateTopicPreview()" class="w-full px-3 py-2 rounded-xl bg-white border-2 border-slate-900 font-bold text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-500">
+            <option value="pengenalan">Pengenalan Makanan & Zat Gizi</option>
+            <option value="fungsi" selected>Fungsi Zat Gizi & Gizi Seimbang</option>
+            <option value="kebutuhan">Kebutuhan Gizi, Label Pangan & Pola Makan</option>
+            <option value="campuran">Semua Materi (Campuran)</option>
+          </select>
+        </div>
+
+        <div class="bg-gradient-to-br from-sky-200 via-indigo-100 to-purple-100 p-3.5 rounded-2xl border-2 border-slate-900 shadow-[0_3px_0_#0F172A]">
+          <label for="durationSelect" class="block text-xs font-extrabold uppercase tracking-wider text-slate-900 mb-1.5">
+            ⏳ Batas Waktu Bermain
+          </label>
+          <select id="durationSelect" class="w-full px-3 py-2 rounded-xl bg-white border-2 border-slate-900 font-bold text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-500">
+            <option value="30" selected>30 Menit (Rekomendasi)</option>
+            <option value="45">45 Menit</option>
+            <option value="15">15 Menit (Cepat)</option>
+            <option value="0">Tanpa Batas Waktu</option>
+          </select>
+        </div>
+      </div>
+
+      <!-- Pratinjau Deskripsi Materi -->
+      <div id="topicPreviewBox" class="mb-6 px-4 py-3 rounded-2xl bg-gradient-to-r from-emerald-200/80 via-amber-200/80 to-pink-200/80 border-2 border-slate-900 text-xs sm:text-sm text-slate-900 flex items-start gap-2.5 shadow-xs">
+        <span class="text-lg leading-none">📌</span>
+        <div id="topicPreviewText">
+          <strong>Fungsi Zat Gizi & Gizi Seimbang:</strong> Memahami peran karbohidrat, protein, lemak sehat, vitamin, mineral, air, dan komposisi Isi Piringku dalam menjaga kesehatan tubuh.
+        </div>
+      </div>
+
+      <!-- Input Dinamis Nama & Karakter Pemain -->
+      <div id="playerInputsContainer" class="grid grid-cols-1 sm:grid-cols-2 gap-3.5 mb-6"></div>
+
+      <!-- Tombol Mulai Permainan -->
+      <div class="flex flex-col sm:flex-row items-center justify-between gap-3 pt-3 border-t-2 border-slate-300">
+        <div class="text-xs text-slate-700 font-semibold">
+          Modal awal tiap pemain: <strong class="text-emerald-700">1.500 Koin Energi (Kkal)</strong> • Papan: <strong class="text-indigo-700">28 Petak 3D</strong>
+        </div>
+        <button type="button" onclick="startNewGame()" class="w-full sm:w-auto px-7 py-3.5 rounded-2xl bg-gradient-to-r from-emerald-500 via-teal-500 to-cyan-600 hover:from-emerald-600 hover:to-cyan-700 text-white font-display text-lg sm:text-xl font-bold border-3 border-slate-900 shadow-[0_5px_0_#0F172A] active:translate-y-1 transition cursor-pointer">
+          🚀 Mulai Permainan
+        </button>
+      </div>
+    </section>
+
+    <!-- ==================== 2. LAYAR PERMAINAN AKTIF ==================== -->
+    <section id="gameScreen" class="hidden">
+      <!-- Banner Giliran Aktif -->
+      <div id="turnBanner" class="mb-3 rounded-2xl border-3 border-slate-900 bg-gradient-to-r from-amber-200 via-pink-100 to-emerald-200 p-3 shadow-[0_4px_0_#0F172A] flex flex-wrap items-center justify-between gap-2"></div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+        <!-- KOLOM KIRI / TENGAH: PAPAN 3D & KONTROL KAMERA -->
+        <div class="lg:col-span-8">
+          <!-- Bilah Kontrol Kamera POV & Zoom -->
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-2 bg-gradient-to-r from-amber-200 via-pink-100 to-cyan-200 px-3 py-2 rounded-2xl border-2 border-slate-900 shadow-[0_3px_0_#0F172A]">
+            <div class="flex flex-wrap items-center gap-1.5 text-xs font-extrabold text-slate-900">
+              <span>🎥 Kamera POV:</span>
+              <button type="button" onclick="setBoardCamera('3d')" id="cam3dBtn" class="px-2.5 py-1 rounded-lg bg-gradient-to-r from-emerald-500 to-teal-600 text-white border border-slate-900 font-bold transition cursor-pointer">Mode 3D</button>
+              <button type="button" onclick="setBoardCamera('flat')" id="camFlatBtn" class="px-2.5 py-1 rounded-lg bg-white hover:bg-slate-100 text-slate-800 border border-slate-900 font-bold transition cursor-pointer">Top-Down</button>
+              <button type="button" onclick="toggleAutoPov()" id="autoPovBtn" class="px-2.5 py-1 rounded-lg bg-gradient-to-r from-violet-600 to-fuchsia-600 text-white border border-slate-900 font-bold transition cursor-pointer" title="Kamera otomatis mengarah ke posisi & sisi papan pemain yang sedang mendapat giliran">
+                🧭 Auto-POV Giliran: ON
+              </button>
+              <button type="button" onclick="focusCurrentPlayerPov()" class="px-2.5 py-1 rounded-lg bg-amber-300 hover:bg-amber-200 text-slate-950 border border-slate-900 font-bold transition cursor-pointer" title="Arahkan kamera langsung ke pemain aktif">
+                🎯 Fokus Pemain
+              </button>
+            </div>
+            <div class="flex items-center gap-1 text-[11px] font-extrabold text-slate-900">
+              <button type="button" onclick="adjustZoom(-0.12)" class="px-2 py-0.5 rounded-md bg-white hover:bg-amber-100 border border-slate-900 cursor-pointer" title="Perkecil">🔍-</button>
+              <button type="button" onclick="adjustZoom(0.12)" class="px-2 py-0.5 rounded-md bg-white hover:bg-amber-100 border border-slate-900 cursor-pointer" title="Perbesar">🔍+</button>
+              <button type="button" onclick="resetCameraView()" class="px-2 py-0.5 rounded-md bg-rose-200 hover:bg-rose-300 text-slate-950 border border-slate-900 cursor-pointer" title="Reset Sudut Kamera">↺ Reset</button>
+            </div>
+          </div>
+
+          <!-- Panggung Perspektif 3D -->
+          <div class="board-stage" id="boardStage" title="Seret area papan untuk memutar/memiringkan sudut pandang 3D">
+            <div class="monogizi-board-3d" id="boardGrid">
+              <!-- Area Tengah: Isi Piringku + Dadu 3D & Log Aksi -->
+              <div class="board-center">
+                <div class="text-center">
+                  <div class="inline-block px-3 py-0.5 rounded-full bg-gradient-to-r from-emerald-600 via-teal-600 to-cyan-600 text-white text-[9px] sm:text-[11px] font-extrabold tracking-wider uppercase border border-slate-900 shadow-2xs">
+                    Pedoman Gizi Seimbang
+                  </div>
+                  <h2 class="font-display text-base sm:text-2xl font-bold text-slate-900 mt-0.5">
+                    🍽️ ISI PIRINGKU
+                  </h2>
+                </div>
+
+                <!-- 4 Pilar Isi Piringku -->
+                <div class="grid grid-cols-2 gap-1.5 sm:gap-2 my-1">
+                  <div class="bg-gradient-to-br from-amber-200 via-yellow-100 to-orange-200 border-2 border-amber-600 rounded-xl p-1.5 text-center shadow-2xs">
+                    <div class="text-xs sm:text-base">🍚</div>
+                    <div class="text-[9px] sm:text-xs font-extrabold text-amber-950">Makanan Pokok</div>
+                    <div class="text-[8px] sm:text-[10px] text-amber-900 font-semibold hidden sm:block">Karbohidrat (Porsi Besar)</div>
+                  </div>
+                  <div class="bg-gradient-to-br from-rose-200 via-pink-100 to-red-200 border-2 border-rose-600 rounded-xl p-1.5 text-center shadow-2xs">
+                    <div class="text-xs sm:text-base">🐟🥚</div>
+                    <div class="text-[9px] sm:text-xs font-extrabold text-rose-950">Lauk Pauk</div>
+                    <div class="text-[8px] sm:text-[10px] text-rose-900 font-semibold hidden sm:block">Protein Hewani & Nabati</div>
+                  </div>
+                  <div class="bg-gradient-to-br from-emerald-200 via-teal-100 to-lime-200 border-2 border-emerald-600 rounded-xl p-1.5 text-center shadow-2xs">
+                    <div class="text-xs sm:text-base">🥦🥬</div>
+                    <div class="text-[9px] sm:text-xs font-extrabold text-emerald-950">Sayuran</div>
+                    <div class="text-[8px] sm:text-[10px] text-emerald-900 font-semibold hidden sm:block">Serat, Vitamin & Mineral</div>
+                  </div>
+                  <div class="bg-gradient-to-br from-orange-200 via-amber-100 to-yellow-200 border-2 border-orange-600 rounded-xl p-1.5 text-center shadow-2xs">
+                    <div class="text-xs sm:text-base">🍌🍊</div>
+                    <div class="text-[9px] sm:text-xs font-extrabold text-orange-950">Buah-buahan</div>
+                    <div class="text-[8px] sm:text-[10px] text-orange-900 font-semibold hidden sm:block">Vitamin & Antioksidan</div>
+                  </div>
+                </div>
+
+                <!-- Dadu 3D & Tombol Lempar -->
+                <div class="bg-gradient-to-r from-amber-50 via-white to-sky-50 border-2 border-slate-900 rounded-2xl p-2 sm:p-2.5 shadow-md">
+                  <div class="flex items-center justify-center gap-2 sm:gap-3">
+                    <div id="die1" class="die-3d-box w-9 h-9 sm:w-11 sm:h-11 rounded-xl flex items-center justify-center font-display text-lg sm:text-2xl font-bold text-slate-900">⚀</div>
+                    <div id="die2" class="die-3d-box w-9 h-9 sm:w-11 sm:h-11 rounded-xl flex items-center justify-center font-display text-lg sm:text-2xl font-bold text-slate-900">⚁</div>
+                    <button id="rollDiceBtn" type="button" onclick="handleRollDice()" class="px-3.5 sm:px-5 py-2 sm:py-2.5 rounded-xl bg-gradient-to-r from-amber-400 via-orange-500 to-rose-500 hover:from-amber-500 hover:to-rose-600 disabled:opacity-50 disabled:cursor-not-allowed text-white font-display font-bold text-xs sm:text-base border-2 border-slate-900 shadow-[0_3px_0_#0F172A] active:translate-y-0.5 transition cursor-pointer">
+                      🎲 Lempar Dadu
+                    </button>
+                  </div>
+                </div>
+
+                <!-- Ticker Info Langsung -->
+                <div class="bg-gradient-to-r from-indigo-950 via-purple-950 to-slate-950 text-amber-200 rounded-xl px-2.5 py-1.5 text-[10px] sm:text-xs text-left flex items-center gap-1.5 truncate border-2 border-amber-400/60">
+                  <span class="text-emerald-300 font-extrabold shrink-0">INFO:</span>
+                  <span id="actionLogText" class="truncate">Selamat bermain! Tekan Lempar Dadu atau Spasi untuk melangkahkan pionmu.</span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Legenda Warna Petak di Bawah Papan -->
+          <div class="mt-2.5 bg-gradient-to-r from-amber-100 via-pink-50 to-emerald-100 rounded-2xl border-2 border-slate-900 p-2.5 flex flex-wrap items-center justify-center gap-2 text-[11px] font-extrabold shadow-[0_3px_0_#0F172A]">
+            <span class="px-2.5 py-0.5 rounded-lg bg-gradient-to-r from-amber-300 to-yellow-400 text-slate-950 border border-slate-900">🍚 Karbohidrat</span>
+            <span class="px-2.5 py-0.5 rounded-lg bg-gradient-to-r from-rose-400 to-pink-500 text-white border border-slate-900">🐟 Protein</span>
+            <span class="px-2.5 py-0.5 rounded-lg bg-gradient-to-r from-emerald-400 to-teal-500 text-white border border-slate-900">🥦 Sayuran</span>
+            <span class="px-2.5 py-0.5 rounded-lg bg-gradient-to-r from-orange-400 to-amber-500 text-white border border-slate-900">🍌 Buah-buahan</span>
+            <span class="px-2.5 py-0.5 rounded-lg bg-gradient-to-r from-sky-400 to-cyan-500 text-white border border-slate-900">🥛 Mineral</span>
+            <span class="px-2.5 py-0.5 rounded-lg bg-gradient-to-r from-purple-500 to-fuchsia-500 text-white border border-slate-900">❓ Kuis / ⚡ Tantangan</span>
+            <span class="px-2.5 py-0.5 rounded-lg bg-gradient-to-r from-red-600 to-rose-700 text-white border border-slate-900">🍔 Junk Food</span>
+          </div>
+        </div>
+
+        <!-- KOLOM KANAN: KLASEMEN, KOIN ENERGI & TOKEN -->
+        <aside class="lg:col-span-4 space-y-3">
+          <div class="bg-gradient-to-b from-white to-amber-50/70 rounded-2xl border-3 border-slate-900 shadow-[0_5px_0_#0F172A] p-3.5">
+            <div class="flex items-center justify-between mb-2.5">
+              <h3 class="font-display text-lg font-bold text-slate-900 flex items-center gap-1.5">
+                🏅 Klasemen & Aset Pemain
+              </h3>
+              <span id="activeTopicBadge" class="text-[10px] font-extrabold px-2.5 py-0.5 rounded-full bg-gradient-to-r from-emerald-200 to-teal-200 text-emerald-950 border border-slate-900"></span>
+            </div>
+            <div id="playersListContainer" class="space-y-2.5 max-h-[540px] overflow-y-auto pr-1"></div>
+          </div>
+
+          <!-- Catatan Langkah Permainan -->
+          <div class="bg-gradient-to-b from-white to-indigo-50/70 rounded-2xl border-3 border-slate-900 shadow-[0_5px_0_#0F172A] p-3.5">
+            <h3 class="font-display text-base font-bold text-slate-900 mb-2">📜 Catatan Langkah Permainan</h3>
+            <ul id="historyList" class="space-y-1.5 text-xs text-slate-800 max-h-40 overflow-y-auto"></ul>
+          </div>
+        </aside>
+      </div>
+    </section>
+
+    <!-- ==================== 3. LAYAR AKHIR & KLASEMEN PEMENANG ==================== -->
+    <section id="endScreen" class="hidden max-w-4xl mx-auto bg-gradient-to-br from-white via-amber-50 to-emerald-50 rounded-3xl border-4 border-slate-900 shadow-[0_12px_0_#0F172A] p-5 sm:p-8 text-center">
+      <div class="text-5xl mb-2">🏆</div>
+      <h2 class="font-display text-3xl sm:text-4xl font-bold text-slate-900">Permainan Selesai!</h2>
+      <p id="winnerAnnouncement" class="text-base sm:text-lg font-extrabold text-emerald-700 mt-1 mb-6"></p>
+
+      <div id="finalLeaderboard" class="space-y-3 text-left mb-7"></div>
+
+      <div class="flex flex-wrap items-center justify-center gap-3">
+        <button type="button" onclick="startNewGame()" class="px-6 py-3 rounded-2xl bg-gradient-to-r from-emerald-500 to-teal-600 hover:from-emerald-600 hover:to-teal-700 text-white font-display font-bold text-base border-2 border-slate-900 shadow-[0_4px_0_#0F172A] cursor-pointer">
+          🔁 Main Lagi (Pemain Sama)
+        </button>
+        <button type="button" onclick="backToSetup()" class="px-6 py-3 rounded-2xl bg-gradient-to-r from-amber-300 to-orange-400 hover:from-amber-400 hover:to-orange-500 text-slate-950 font-display font-bold text-base border-2 border-slate-900 shadow-[0_4px_0_#0F172A] cursor-pointer">
+          ⚙️ Ubah Pengaturan
+        </button>
+      </div>
+    </section>
+  </main>
+
+  <!-- ==================== MODAL INTERAKTIF EVENT, KARTU & PETAK ==================== -->
+  <div id="gameModal" class="fixed inset-0 z-50 hidden bg-slate-950/75 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4">
+    <div id="gameModalCard" class="bg-white w-full max-w-lg rounded-3xl border-4 border-slate-900 shadow-[0_12px_0_#0F172A] overflow-hidden max-h-[90vh] flex flex-col">
+      <div id="gameModalBody" class="overflow-y-auto"></div>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL PANDUAN BERMAIN ==================== -->
+  <div id="rulesModal" class="fixed inset-0 z-50 hidden bg-slate-950/75 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4">
+    <div class="bg-white w-full max-w-2xl rounded-3xl border-4 border-slate-900 shadow-[0_12px_0_#0F172A] overflow-hidden max-h-[88vh] flex flex-col">
+      <div class="bg-gradient-to-r from-emerald-600 via-teal-600 to-cyan-600 text-white px-5 py-4 flex items-center justify-between border-b-3 border-slate-900">
+        <h3 class="font-display text-xl sm:text-2xl font-bold">📖 Aturan & Panduan GIZOPIA</h3>
+        <button type="button" onclick="closeRulesModal()" class="w-8 h-8 rounded-full bg-white text-slate-900 font-extrabold flex items-center justify-center border-2 border-slate-900 cursor-pointer">✕</button>
+      </div>
+      <div class="p-5 overflow-y-auto space-y-3.5 text-xs sm:text-sm text-slate-700 leading-relaxed">
+        <div class="p-3.5 rounded-2xl bg-gradient-to-r from-emerald-100 to-teal-50 border-2 border-emerald-400">
+          <h4 class="font-extrabold text-emerald-950 mb-1">1. Tujuan & Token Piring Lengkap</h4>
+          <p>Kumpulkan <strong>Koin Energi (Kkal)</strong>, beli petak pangan untuk mendapat <strong>Token Porsi Kecil</strong> serta <strong>Rumah Hak Milik 3D</strong>, jawab kuis & tantangan gizi, dan lengkapi 4 unsur gizi (<strong>Karbohidrat + Protein + Sayur/Buah + Mineral</strong>) untuk meraih <strong>Token Piring Lengkap (+500 poin)</strong>.</p>
+        </div>
+        <div class="p-3.5 rounded-2xl bg-gradient-to-r from-amber-100 to-yellow-50 border-2 border-amber-400">
+          <h4 class="font-extrabold text-amber-950 mb-1">2. Pion 3D di Zona Aman & Rumah Hak Milik</h4>
+          <p>Setiap pion melangkah per petak dengan animasi lompatan 3D dan berhenti di <strong>Zona Aman Pion</strong> di bagian bawah petak agar informasi petak tetap jelas. Petak pangan yang dibeli akan menampilkan <strong>miniatur Rumah 3D</strong> berwarna sesuai karakter pemilik.</p>
+        </div>
+        <div class="p-3.5 rounded-2xl bg-gradient-to-r from-sky-100 to-indigo-50 border-2 border-sky-400">
+          <h4 class="font-extrabold text-sky-950 mb-1">3. Kamera POV Dinamis Tiap Giliran Pemain</h4>
+          <p>Saat giliran berpindah ke pemain berikutnya, <strong>Auto-POV Giliran</strong> akan mengarahkan sudut pandang kamera 3D menghadap langsung ke sisi papan pemain tersebut dan mengikuti langkah pionnya secara mulus. Kamu juga bisa memutar papan secara manual atau beralih ke tampilan <strong>Top-Down</strong>.</p>
+        </div>
+        <div class="p-3.5 rounded-2xl bg-gradient-to-r from-purple-100 to-pink-50 border-2 border-purple-400">
+          <h4 class="font-extrabold text-purple-950 mb-1">4. Perhitungan Skor Akhir</h4>
+          <p>Total Nilai = <strong>Sisa Koin Energi</strong> + <strong>(Jumlah Aset Pangan × 150)</strong> + <strong>(Token Piring Lengkap × 500)</strong> + <strong>(Token Porsi Kecil × 75)</strong> + <strong>Bonus Kuis & Tantangan</strong>.</p>
+        </div>
+      </div>
+      <div class="px-5 py-3 bg-slate-100 border-t-2 border-slate-200 text-right">
+        <button type="button" onclick="closeRulesModal()" class="px-5 py-2 rounded-xl bg-slate-900 text-white font-display font-bold text-sm cursor-pointer">Mengerti, Lanjutkan</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // ==================== 1. EFEK SUARA (WEB AUDIO API) ====================
+    const sfx = (() => {
+      let ctx = null;
+      function getCtx() {
+        if (!ctx) {
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          if (AudioCtx) ctx = new AudioCtx();
+        }
+        if (ctx && ctx.state === 'suspended') {
+          ctx.resume().catch(() => {});
+        }
+        return ctx;
+      }
+      function playTone(freq, duration = 0.12, type = 'sine', gainVal = 0.08) {
+        try {
+          const c = getCtx();
+          if (!c) return;
+          const osc = c.createOscillator();
+          const gain = c.createGain();
+          osc.type = type;
+          osc.frequency.setValueAtTime(freq, c.currentTime);
+          gain.gain.setValueAtTime(gainVal, c.currentTime);
+          gain.gain.exponentialRampToValueAtTime(0.001, c.currentTime + duration);
+          osc.connect(gain);
+          gain.connect(c.destination);
+          osc.start();
+          osc.stop(c.currentTime + duration);
+        } catch (e) {}
+      }
+      return {
+        dice: () => { playTone(320, 0.07, 'triangle', 0.07); setTimeout(() => playTone(460, 0.07, 'triangle', 0.07), 75); },
+        step: () => playTone(560, 0.06, 'sine', 0.06),
+        buy: () => { playTone(523, 0.1, 'triangle', 0.08); setTimeout(() => playTone(659, 0.14, 'triangle', 0.08), 95); },
+        good: () => { playTone(587, 0.1, 'sine', 0.08); setTimeout(() => playTone(784, 0.16, 'sine', 0.09), 100); },
+        penalty: () => { playTone(240, 0.14, 'sawtooth', 0.07); setTimeout(() => playTone(180, 0.18, 'sawtooth', 0.07), 120); },
+        whoosh: () => { playTone(392, 0.09, 'sine', 0.05); setTimeout(() => playTone(494, 0.11, 'sine', 0.05), 60); }
+      };
+    })();
+
+    // ==================== 2. KAMERA 3D, AUTO-POV GILIRAN & KONTROL SERET ====================
+    const cameraState = {
+      mode: '3d', // '3d' | 'flat'
+      autoPov: true,
+      tilt: 32,
+      rot: 0,
+      panX: 0,
+      panY: 0,
+      zoom: 1,
+      isDragging: false,
+      startX: 0,
+      startY: 0,
+      startRot: 0,
+      startTilt: 32
+    };
+
+    function applyCameraTransform() {
+      const root = document.documentElement.style;
+      root.setProperty('--board-tilt', `${cameraState.tilt.toFixed(1)}deg`);
+      root.setProperty('--board-rot', `${cameraState.rot.toFixed(1)}deg`);
+      root.setProperty('--board-pan-x', `${cameraState.panX.toFixed(0)}px`);
+      root.setProperty('--board-pan-y', `${cameraState.panY.toFixed(0)}px`);
+      root.setProperty('--board-zoom', `${cameraState.zoom.toFixed(2)}`);
+    }
+
+    /**
+     * Menghitung sudut pandang (POV) 3D dinamis berdasarkan sisi papan tempat pion berada
+     */
+    function computePovForTile(tileId) {
+      if (tileId >= 0 && tileId <= 7) {
+        const offset = (tileId - 3.5) / 3.5; // -1 .. +1
+        return { rot: -offset * 18, tilt: 30, panX: -offset * 28, panY: 20 };
+      }
+      if (tileId >= 8 && tileId <= 13) {
+        const offset = (tileId - 10.5) / 3;
+        return { rot: -24, tilt: 33 - offset * 4, panX: -28, panY: -offset * 22 };
+      }
+      if (tileId >= 14 && tileId <= 21) {
+        const offset = (tileId - 17.5) / 3.5;
+        return { rot: offset * 18, tilt: 35, panX: offset * 28, panY: -20 };
+      }
+      const offset = (tileId - 24.5) / 3;
+      return { rot: 24, tilt: 33 - offset * 4, panX: 28, panY: offset * 22 };
+    }
+
+    function updatePovForPlayer(player, immediate = false) {
+      if (!player || cameraState.mode !== '3d' || !cameraState.autoPov || cameraState.isDragging) return;
+      const pov = computePovForTile(player.pos);
+      cameraState.rot = pov.rot;
+      cameraState.tilt = pov.tilt;
+      cameraState.panX = pov.panX;
+      cameraState.panY = pov.panY;
+      if (immediate) {
+        const board = document.getElementById('boardGrid');
+        if (board) board.style.transition = 'none';
+        applyCameraTransform();
+        requestAnimationFrame(() => {
+          if (board) board.style.transition = '';
+        });
+      } else {
+        applyCameraTransform();
+      }
+    }
+
+    function focusCurrentPlayerPov() {
+      const activePlayer = gameState.players[gameState.currentPlayerIdx];
+      if (!activePlayer) return;
+      if (cameraState.mode !== '3d') {
+        setBoardCamera('3d');
+      }
+      const pov = computePovForTile(activePlayer.pos);
+      cameraState.rot = pov.rot;
+      cameraState.tilt = pov.tilt;
+      cameraState.panX = pov.panX;
+      cameraState.panY = pov.panY;
+      cameraState.zoom = 1.05;
+      applyCameraTransform();
+      sfx.whoosh();
+      showToast(`🎯 Kamera POV diarahkan ke ${activePlayer.char.emoji} ${activePlayer.name}!`);
+    }
+
+    function setBoardCamera(mode) {
+      cameraState.mode = mode;
+      const stage = document.getElementById('boardStage');
+      const btn3d = document.getElementById('cam3dBtn');
+      const btnFlat = document.getElementById('camFlatBtn');
+      if (!stage || !btn3d || !btnFlat) return;
+
+      if (mode === '3d') {
+        stage.classList.remove('flat-view');
+        btn3d.className = 'px-2.5 py-1 rounded-lg bg-gradient-to-r from-emerald-500 to-teal-600 text-white border border-slate-900 font-bold transition cursor-pointer';
+        btnFlat.className = 'px-2.5 py-1 rounded-lg bg-white hover:bg-slate-100 text-slate-800 border border-slate-900 font-bold transition cursor-pointer';
+        const activePlayer = gameState.players[gameState.currentPlayerIdx];
+        if (activePlayer) updatePovForPlayer(activePlayer, false);
+        else applyCameraTransform();
+      } else {
+        stage.classList.add('flat-view');
+        btnFlat.className = 'px-2.5 py-1 rounded-lg bg-gradient-to-r from-emerald-500 to-teal-600 text-white border border-slate-900 font-bold transition cursor-pointer';
+        btn3d.className = 'px-2.5 py-1 rounded-lg bg-white hover:bg-slate-100 text-slate-800 border border-slate-900 font-bold transition cursor-pointer';
+        applyCameraTransform();
+      }
+    }
+
+    function toggleAutoPov() {
+      cameraState.autoPov = !cameraState.autoPov;
+      const btn = document.getElementById('autoPovBtn');
+      if (!btn) return;
+      if (cameraState.autoPov) {
+        btn.className = 'px-2.5 py-1 rounded-lg bg-gradient-to-r from-violet-600 to-fuchsia-600 text-white border border-slate-900 font-bold transition cursor-pointer';
+        btn.textContent = '🧭 Auto-POV Giliran: ON';
+        const activePlayer = gameState.players[gameState.currentPlayerIdx];
+        if (activePlayer) updatePovForPlayer(activePlayer, false);
+      } else {
+        btn.className = 'px-2.5 py-1 rounded-lg bg-slate-200 hover:bg-slate-300 text-slate-800 border border-slate-900 font-bold transition cursor-pointer';
+        btn.textContent = '🧭 Auto-POV Giliran: OFF';
+      }
+    }
+
+    function adjustZoom(delta) {
+      cameraState.zoom = Math.min(1.3, Math.max(0.82, cameraState.zoom + delta));
+      applyCameraTransform();
+    }
+
+    function resetCameraView() {
+      cameraState.zoom = 1;
+      cameraState.panX = 0;
+      cameraState.panY = 0;
+      if (cameraState.autoPov && gameState.players.length > 0) {
+        updatePovForPlayer(gameState.players[gameState.currentPlayerIdx], false);
+      } else {
+        cameraState.tilt = 32;
+        cameraState.rot = 0;
+        applyCameraTransform();
+      }
+    }
+
+    function initBoardPointerControls() {
+      const stage = document.getElementById('boardStage');
+      if (!stage) return;
+
+      const onDown = (clientX, clientY, target) => {
+        if (cameraState.mode !== '3d') return;
+        if (target && (target.closest('button') || target.closest('.board-center'))) return;
+        cameraState.isDragging = true;
+        cameraState.startX = clientX;
+        cameraState.startY = clientY;
+        cameraState.startRot = cameraState.rot;
+        cameraState.startTilt = cameraState.tilt;
+        stage.classList.add('dragging', 'is-dragging');
+      };
+
+      const onMove = (clientX, clientY) => {
+        if (!cameraState.isDragging) return;
+        const dx = clientX - cameraState.startX;
+        const dy = clientY - cameraState.startY;
+        cameraState.rot = Math.max(-45, Math.min(45, cameraState.startRot + dx * 0.18));
+        cameraState.tilt = Math.max(12, Math.min(48, cameraState.startTilt - dy * 0.12));
+        applyCameraTransform();
+      };
+
+      const onUp = () => {
+        if (!cameraState.isDragging) return;
+        cameraState.isDragging = false;
+        stage.classList.remove('dragging', 'is-dragging');
+      };
+
+      stage.addEventListener('mousedown', (e) => onDown(e.clientX, e.clientY, e.target));
+      window.addEventListener('mousemove', (e) => onMove(e.clientX, e.clientY));
+      window.addEventListener('mouseup', onUp);
+
+      stage.addEventListener('touchstart', (e) => {
+        if (e.touches.length === 1) {
+          onDown(e.touches[0].clientX, e.touches[0].clientY, e.target);
+        }
+      }, { passive: true });
+      window.addEventListener('touchmove', (e) => {
+        if (e.touches.length === 1 && cameraState.isDragging) {
+          onMove(e.touches[0].clientX, e.touches[0].clientY);
+        }
+      }, { passive: true });
+      window.addEventListener('touchend', onUp);
+    }
+
+    // ==================== 3. DATA KARAKTER PION & 28 PETAK PAPAN ====================
+    const CHARACTERS = [
+      { id: 'apel', name: 'Apel Merah', emoji: '🍎', color: '#EF4444', darkColor: '#991B1B', roofColor: '#DC2626', wallColor: '#FEE2E2', bg: 'bg-gradient-to-r from-red-200 to-rose-100', border: 'border-red-600' },
+      { id: 'brokoli', name: 'Brokoli Hijau', emoji: '🥦', color: '#10B981', darkColor: '#065F46', roofColor: '#059669', wallColor: '#D1FAE5', bg: 'bg-gradient-to-r from-emerald-200 to-teal-100', border: 'border-emerald-600' },
+      { id: 'ikan', name: 'Ikan Biru', emoji: '🐟', color: '#0284C7', darkColor: '#075985', roofColor: '#0369A1', wallColor: '#E0F2FE', bg: 'bg-gradient-to-r from-sky-200 to-cyan-100', border: 'border-sky-600' },
+      { id: 'susu', name: 'Susu Ungu', emoji: '🥛', color: '#8B5CF6', darkColor: '#5B21B6', roofColor: '#7C3AED', wallColor: '#EDE9FE', bg: 'bg-gradient-to-r from-violet-200 to-purple-100', border: 'border-violet-600' },
+      { id: 'wortel', name: 'Wortel Oranye', emoji: '🥕', color: '#F97316', darkColor: '#9A3412', roofColor: '#EA580C', wallColor: '#FFEDD5', bg: 'bg-gradient-to-r from-orange-200 to-amber-100', border: 'border-orange-600' },
+      { id: 'telur', name: 'Telur Kuning', emoji: '🥚', color: '#EAB308', darkColor: '#854D0E', roofColor: '#CA8A04', wallColor: '#FEF9C3', bg: 'bg-gradient-to-r from-yellow-200 to-lime-100', border: 'border-yellow-600' }
+    ];
+
+    const GROUP_META = {
+      karbo: {
+        label: 'Karbohidrat',
+        shortBadge: 'KARBO',
+        colorBar: 'bg-gradient-to-r from-amber-400 via-yellow-300 to-orange-400',
+        tileBg: 'bg-gradient-to-br from-amber-200 via-yellow-100 to-orange-200',
+        artRing: 'bg-gradient-to-br from-amber-300 to-yellow-100 border-amber-600',
+        priceBadge: 'bg-gradient-to-r from-amber-500 to-orange-500 text-white border-slate-900',
+        patternClass: 'tile-pattern-dots',
+        icon: '🍚'
+      },
+      protein: {
+        label: 'Protein',
+        shortBadge: 'PROTEIN',
+        colorBar: 'bg-gradient-to-r from-rose-500 via-pink-400 to-red-500',
+        tileBg: 'bg-gradient-to-br from-rose-200 via-pink-100 to-red-200',
+        artRing: 'bg-gradient-to-br from-rose-300 to-pink-100 border-rose-600',
+        priceBadge: 'bg-gradient-to-r from-rose-600 to-pink-600 text-white border-slate-900',
+        patternClass: 'tile-pattern-stripes',
+        icon: '🐟'
+      },
+      sayur: {
+        label: 'Sayuran',
+        shortBadge: 'SAYUR',
+        colorBar: 'bg-gradient-to-r from-emerald-500 via-teal-400 to-lime-500',
+        tileBg: 'bg-gradient-to-br from-emerald-200 via-teal-100 to-lime-200',
+        artRing: 'bg-gradient-to-br from-emerald-300 to-lime-100 border-emerald-600',
+        priceBadge: 'bg-gradient-to-r from-emerald-600 to-teal-600 text-white border-slate-900',
+        patternClass: 'tile-pattern-dots',
+        icon: '🥦'
+      },
+      buah: {
+        label: 'Buah-buahan',
+        shortBadge: 'BUAH',
+        colorBar: 'bg-gradient-to-r from-orange-500 via-amber-400 to-yellow-500',
+        tileBg: 'bg-gradient-to-br from-orange-200 via-amber-100 to-rose-200',
+        artRing: 'bg-gradient-to-br from-orange-300 to-amber-100 border-orange-600',
+        priceBadge: 'bg-gradient-to-r from-orange-600 to-amber-600 text-white border-slate-900',
+        patternClass: 'tile-pattern-grid',
+        icon: '🍌'
+      },
+      mineral: {
+        label: 'Mineral & Air',
+        shortBadge: 'MINERAL',
+        colorBar: 'bg-gradient-to-r from-sky-500 via-cyan-400 to-blue-500',
+        tileBg: 'bg-gradient-to-br from-sky-200 via-cyan-100 to-blue-200',
+        artRing: 'bg-gradient-to-br from-sky-300 to-cyan-100 border-sky-600',
+        priceBadge: 'bg-gradient-to-r from-sky-600 to-blue-600 text-white border-slate-900',
+        patternClass: 'tile-pattern-stripes',
+        icon: '🥛'
+      }
+    };
+
+    const BOARD_TILES = [
+      { id: 0, name: 'Start Sarapan Sehat', type: 'start', icon: '🌅', subIcons: ['🌈', '🥣', '🏁'], wmIcon: '☀️', desc: 'Titik awal perjalanan gizi. Lewati atau berhenti di sini untuk mendapat +200 Koin Energi!' },
+      { id: 1, name: 'Nasi Putih & Merah', type: 'food', group: 'karbo', icon: '🍚', subIcons: ['🌾', '✨'], wmIcon: '🌾', price: 150, toll: 60, nutrient: 'Karbohidrat Kompleks & Serat', benefit: 'Sumber energi utama untuk aktivitas harian dan konsentrasi belajar.' },
+      { id: 2, name: 'Pertanyaan Gizi', type: 'question', icon: '❓', subIcons: ['🧠', '⭐'], wmIcon: '❔', desc: 'Jawab pertanyaan seputar zat gizi dan pola makan sehat untuk meraih bonus Koin Energi!' },
+      { id: 3, name: 'Ikan Kembung', type: 'food', group: 'protein', icon: '🐟', subIcons: ['🫧', '🌊'], wmIcon: '🐠', price: 200, toll: 85, nutrient: 'Protein Hewani & Omega-3', benefit: 'Mendukung pertumbuhan jaringan tubuh dan perkembangan kecerdasan otak.' },
+      { id: 4, name: 'Bayam Hijau', type: 'food', group: 'sayur', icon: '🥬', subIcons: ['🌿', '💪'], wmIcon: '🍃', price: 140, toll: 55, nutrient: 'Zat Besi, Vitamin A & Folat', benefit: 'Membantu pembentukan sel darah merah dan menjaga daya tahan tubuh.' },
+      { id: 5, name: 'Junk Food', type: 'junk', icon: '🍔', subIcons: ['🥤', '⚠️'], wmIcon: '🔥', penalty: 150, desc: 'Terlalu banyak makanan tinggi gula, garam, dan lemak jenuh! Bayar penalti 150 Koin Energi.' },
+      { id: 6, name: 'Pisang Ambon', type: 'food', group: 'buah', icon: '🍌', subIcons: ['✨', '⚡'], wmIcon: '🌴', price: 140, toll: 55, nutrient: 'Kalium, Vitamin B6 & Serat', benefit: 'Menjaga keseimbangan cairan tubuh dan fungsi otot.' },
+      { id: 7, name: 'Kantin Sehat', type: 'kantin', icon: '🥗', subIcons: ['🧃', '🍎', '⭐'], wmIcon: '🍽️', desc: 'Pilih menu jajanan bergizi seimbang di Kantin Sehat untuk mendapat bonus Koin Energi!' },
+      { id: 8, name: 'Kentang Rebus', type: 'food', group: 'karbo', icon: '🥔', subIcons: ['🌻', '⚡'], wmIcon: '🌱', price: 150, toll: 60, nutrient: 'Karbohidrat & Vitamin C', benefit: 'Memberi energi tahan lama serta membantu penyerapan zat besi.' },
+      { id: 9, name: 'Telur Ayam', type: 'food', group: 'protein', icon: '🥚', subIcons: ['🍳', '✨'], wmIcon: '🐣', price: 180, toll: 75, nutrient: 'Protein Lengkap & Kolin', benefit: 'Baik untuk pertumbuhan otot dan kesehatan fungsi saraf.' },
+      { id: 10, name: 'UKS', type: 'uks', icon: '🏥', subIcons: ['❤️', '🩺'], wmIcon: '➕', desc: 'Pos kesehatan sekolah! Dapatkan tips kesehatan dan bonus pemulihan +100 Koin Energi.' },
+      { id: 11, name: 'Wortel Segar', type: 'food', group: 'sayur', icon: '🥕', subIcons: ['👀', '🌿'], wmIcon: '🌱', price: 150, toll: 60, nutrient: 'Beta-Karoten (Pro-Vitamin A)', benefit: 'Menjaga kesehatan mata dan memperkuat sistem imun.' },
+      { id: 12, name: 'Tantangan Gizi', type: 'challenge', icon: '⚡', subIcons: ['🎯', '🏆'], wmIcon: '🌟', desc: 'Selesaikan misi atau tantangan gizi interaktif untuk mendapatkan poin & Koin Energi!' },
+      { id: 13, name: 'Susu Segar', type: 'food', group: 'mineral', icon: '🥛', subIcons: ['🦴', '💧'], wmIcon: '🐄', price: 190, toll: 80, nutrient: 'Kalsium, Fosfor & Vitamin D', benefit: 'Memperkuat kepadatan tulang dan gigi yang sedang tumbuh.' },
+      { id: 14, name: 'Informasi Gizi', type: 'info', icon: '💡', subIcons: ['📘', '✨', '🌟'], wmIcon: '📖', desc: 'Baca fakta menarik seputar gizi seimbang dan dapatkan bonus +100 Koin Energi!' },
+      { id: 15, name: 'Jagung Manis', type: 'food', group: 'karbo', icon: '🌽', subIcons: ['🌞', '🌾'], wmIcon: '🌻', price: 160, toll: 65, nutrient: 'Karbohidrat & Serat Pangan', benefit: 'Membantu pencernaan tetap lancar dan memberi energi.' },
+      { id: 16, name: 'Tempe & Tahu', type: 'food', group: 'protein', icon: '🧈', subIcons: ['🫘', '✨'], wmIcon: '🌱', price: 170, toll: 70, nutrient: 'Protein Nabati & Isoflavon', benefit: 'Lauk bergizi terjangkau yang kaya protein dan mineral.' },
+      { id: 17, name: 'Jeruk Manis', type: 'food', group: 'buah', icon: '🍊', subIcons: ['💦', '☀️'], wmIcon: '🍋', price: 150, toll: 60, nutrient: 'Vitamin C & Flavonoid', benefit: 'Membantu menjaga daya tahan tubuh dan kesehatan kulit.' },
+      { id: 18, name: 'Junk Food', type: 'junk', icon: '🍟', subIcons: ['🍩', '⚠️'], wmIcon: '🔥', penalty: 180, desc: 'Konsumsi gorengan dan minuman manis berlebihan! Bayar penalti 180 Koin Energi.' },
+      { id: 19, name: 'Brokoli', type: 'food', group: 'sayur', icon: '🥦', subIcons: ['🌿', '🛡️'], wmIcon: '🌳', price: 170, toll: 70, nutrient: 'Vitamin K, C & Serat', benefit: 'Mendukung kesehatan tulang dan perlindungan sel tubuh.' },
+      { id: 20, name: 'Pertanyaan Gizi', type: 'question', icon: '❓', subIcons: ['🧩', '⭐'], wmIcon: '❔', desc: 'Uji pemahaman gizimu melalui kartu pertanyaan dan raih hadiah Koin Energi!' },
+      { id: 21, name: 'Masuk UKS', type: 'gotouks', icon: '🩺', subIcons: ['💊', '🩹', '🛏️'], wmIcon: '🏥', penalty: 100, desc: 'Perlu istirahat & perawatan di UKS! Bayar 100 Koin Energi atau istirahat 1 giliran.' },
+      { id: 22, name: 'Roti Gandum', type: 'food', group: 'karbo', icon: '🍞', subIcons: ['🌾', '🥖'], wmIcon: '🥐', price: 170, toll: 70, nutrient: 'Karbohidrat Whole Grain & Serat', benefit: 'Memberi rasa kenyang lebih lama dan menjaga gula darah stabil.' },
+      { id: 23, name: 'Daging Ayam', type: 'food', group: 'protein', icon: '🍗', subIcons: ['🍖', '💪'], wmIcon: '🐓', price: 210, toll: 90, nutrient: 'Protein, Niacin & Zinc', benefit: 'Membantu perbaikan jaringan dan daya tahan tubuh.' },
+      { id: 24, name: 'Tomat Merah', type: 'food', group: 'buah', icon: '🍅', subIcons: ['❤️', '✨'], wmIcon: '🌿', price: 150, toll: 60, nutrient: 'Likopen & Vitamin C', benefit: 'Mendukung kesehatan jantung dan melindungi sel dari radikal bebas.' },
+      { id: 25, name: 'Tantangan Gizi', type: 'challenge', icon: '⚡', subIcons: ['🏅', '🎯'], wmIcon: '🌟', desc: 'Tunjukkan kemampuan menyusun menu atau praktik gizi sehat untuk bonus poin!' },
+      { id: 26, name: 'Air Mineral', type: 'food', group: 'mineral', icon: '💧', subIcons: ['🌊', '❄️'], wmIcon: '💦', price: 160, toll: 65, nutrient: 'Hidrasi & Mineral Alami', benefit: 'Menjaga suhu tubuh, konsentrasi belajar, dan fungsi organ.' },
+      { id: 27, name: 'Kantin Sehat', type: 'kantin', icon: '🍱', subIcons: ['🥤', '🍌', '⭐'], wmIcon: '🥗', desc: 'Susun bekal & jajanan sehat di Kantin Sehat untuk meraih bonus Koin Energi!' }
+    ];
+
+    // ==================== 4. BANK SOAL MATERI GIZI ====================
+    const QUESTION_BANK = {
+      pengenalan: [
+        { q: 'Bahan makanan manakah yang termasuk kelompok sumber karbohidrat?', options: ['Nasi, kentang, dan jagung', 'Ikan, telur, dan tahu', 'Bayam, wortel, dan pisang', 'Susu, keju, dan mentega'], ans: 0, exp: 'Nasi, kentang, dan jagung kaya karbohidrat sebagai sumber energi utama.' },
+        { q: 'Kelompok makanan manakah yang merupakan sumber protein nabati?', options: ['Daging sapi dan udang', 'Tempe dan kacang kedelai', 'Jeruk dan pepaya', 'Minyak kelapa dan gula'], ans: 1, exp: 'Tempe dan kacang kedelai adalah contoh sumber protein nabati yang baik.' },
+        { q: 'Buah jeruk dan jambu biji dikenal kaya akan vitamin apa?', options: ['Vitamin K', 'Vitamin C', 'Vitamin D', 'Vitamin B12'], ans: 1, exp: 'Buah jeruk dan jambu biji terkenal tinggi kandungan Vitamin C.' },
+        { q: 'Wortel dan labu kuning banyak mengandung zat gizi yang baik untuk mata, yaitu...', options: ['Beta-karoten (Vitamin A)', 'Kalsium', 'Zat besi', 'Natrium'], ans: 0, exp: 'Beta-karoten diubah tubuh menjadi Vitamin A yang penting bagi kesehatan mata.' },
+        { q: 'Manakah yang termasuk minuman sehat untuk memenuhi kebutuhan cairan tubuh?', options: ['Minuman bersoda tinggi gula', 'Air putih / air mineral', 'Teh kemasan terlalu manis', 'Sirup pewarna'], ans: 1, exp: 'Air putih atau air mineral adalah pilihan terbaik untuk menghidrasi tubuh.' },
+        { q: 'Ikan, telur, dan daging ayam termasuk dalam kelompok...', options: ['Karbohidrat', 'Protein hewani', 'Buah-buahan', 'Gula dan garam'], ans: 1, exp: 'Ikan, telur, dan daging ayam merupakan sumber protein hewani.' }
+      ],
+      fungsi: [
+        { q: 'Apa fungsi utama protein bagi tubuh manusia?', options: ['Sebagai pewarna makanan', 'Membangun dan memperbaiki sel serta jaringan tubuh', 'Menggantikan fungsi air minum', 'Menyebabkan kantuk berlebih'], ans: 1, exp: 'Protein berfungsi membangun, memelihara, dan memperbaiki jaringan tubuh serta mendukung pertumbuhan.' },
+        { q: 'Mengapa kita dianjurkan menerapkan prinsip Isi Piringku?', options: ['Agar makan sebanyak-banyaknya satu jenis makanan', 'Agar porsi makanan pokok, lauk, sayur, dan buah seimbang', 'Agar tidak perlu minum air putih', 'Hanya untuk mengganti sarapan'], ans: 1, exp: 'Isi Piringku membantu mengatur proporsi makanan pokok, lauk pauk, sayur, dan buah secara seimbang.' },
+        { q: 'Apa manfaat sarapan sehat sebelum beraktivitas di sekolah?', options: ['Memberi energi dan membantu konsentrasi belajar', 'Membuat perut terasa terlalu penuh sepanjang hari', 'Menggantikan makan siang dan malam', 'Menghambat pertumbuhan'], ans: 0, exp: 'Sarapan sehat mengisi kembali energi setelah tidur malam sehingga konsentrasi belajar lebih baik.' },
+        { q: 'Apa peran serat dari sayuran dan buah-buahan?', options: ['Melancarkan pencernaan dan memberi rasa kenyang', 'Menghilangkan kebutuhan vitamin', 'Menambah gula darah secara drastis', 'Menggantikan fungsi protein'], ans: 0, exp: 'Serat pangan membantu melancarkan buang air besar dan menjaga kesehatan saluran cerna.' },
+        { q: 'Zat besi berperan penting dalam tubuh untuk...', options: ['Membentuk hemoglobin pembawa oksigen dalam darah', 'Menguatkan kuku saja', 'Menggantikan kalsium pada tulang', 'Menghasilkan lemak jenuh'], ans: 0, exp: 'Zat besi dibutuhkan untuk membentuk hemoglobin yang mengedarkan oksigen ke seluruh tubuh.' },
+        { q: 'Kalsium dan Vitamin D sangat dibutuhkan untuk...', options: ['Kesehatan tulang dan gigi', 'Menambah rasa asin makanan', 'Mengurangi asupan air', 'Menghilangkan energi'], ans: 0, exp: 'Kalsium bekerja sama dengan Vitamin D untuk menjaga kekuatan tulang dan gigi.' }
+      ],
+      kebutuhan: [
+        { q: 'Saat membaca label kemasan pangan, informasi apa yang perlu diperhatikan agar tidak berlebihan?', options: ['Kandungan gula, garam, dan lemak (GGL)', 'Warna stiker kemasan saja', 'Ukuran font merek', 'Harga di toko'], ans: 0, exp: 'Memeriksa gula, garam, dan lemak pada label pangan membantu mengontrol asupan harian.' },
+        { q: 'Kebiasaan pola makan sehat yang tepat dalam sehari adalah...', options: ['Melewatkan makan dan jajan gorengan berlebihan', 'Makan teratur dengan gizi seimbang serta cukup minum air putih', 'Minum minuman manis setiap jam', 'Hanya makan camilan kemasan'], ans: 1, exp: 'Pola makan sehat mencakup jadwal makan teratur, variasi pangan bergizi, dan hidrasi cukup.' },
+        { q: 'Mengapa konsumsi makanan ultra-proses / junk food berlebihan perlu dibatasi?', options: ['Sering tinggi gula, garam, atau lemak namun rendah serat', 'Selalu mengandung terlalu banyak vitamin alami', 'Membuat tubuh kebal terhadap semua penyakit', 'Tidak memiliki kalori sama sekali'], ans: 0, exp: 'Junk food umumnya tinggi gula, garam, lemak jenuh/trans, serta rendah serat dan mikronutrien.' },
+        { q: 'Bagaimana cara menyusun bekal sekolah yang memenuhi gizi seimbang?', options: ['Nasi, lauk ikan/telur, tumis sayur, dan potongan buah', 'Keripik singkong dan minuman berperisa saja', 'Biskuit manis dua bungkus', 'Gorengan tanpa sayur atau buah'], ans: 0, exp: 'Bekal lengkap mencakup sumber karbohidrat, protein, sayur, dan buah dalam porsi sesuai.' },
+        { q: 'Mengapa mencuci tangan dengan sabun sebelum makan penting dalam pola makan sehat?', options: ['Mencegah masuknya kuman penyebab penyakit saluran cerna', 'Agar tangan menjadi licin', 'Menggantikan fungsi mengunyah makanan', 'Menambah rasa manis pada makanan'], ans: 0, exp: 'Mencuci tangan pakai sabun mencegah kuman dan bakteri berpindah ke makanan dan mulut.' },
+        { q: 'Jika aktivitas fisik meningkat, kebutuhan energi tubuh cenderung...', options: ['Menyesuaikan dengan aktivitas untuk menjaga keseimbangan energi', 'Hilang sepenuhnya', 'Selalu menjadi nol', 'Tidak berpengaruh pada kebutuhan cairan'], ans: 0, exp: 'Aktivitas fisik memengaruhi pengeluaran energi dan cairan tubuh sehingga perlu diimbangi asupan tepat.' }
+      ]
+    };
+
+    const TOPIC_META = {
+      pengenalan: {
+        shortLabel: 'Pengenalan Makanan & Zat Gizi',
+        desc: 'Pengenalan Makanan & Zat Gizi: Mengenal jenis bahan makanan pokok, lauk pauk, sayur, buah, minuman sehat, serta zat gizi dasarnya.'
+      },
+      fungsi: {
+        shortLabel: 'Fungsi Zat Gizi & Gizi Seimbang',
+        desc: 'Fungsi Zat Gizi & Gizi Seimbang: Memahami peran karbohidrat, protein, lemak sehat, vitamin, mineral, air, dan komposisi Isi Piringku dalam menjaga kesehatan tubuh.'
+      },
+      kebutuhan: {
+        shortLabel: 'Kebutuhan Gizi, Label Pangan & Pola Makan',
+        desc: 'Kebutuhan Gizi, Label Pangan & Pola Makan: Membaca informasi nilai gizi/label pangan, menyusun menu & bekal seimbang, serta kebiasaan makan sehat.'
+      },
+      campuran: {
+        shortLabel: 'Semua Materi (Campuran)',
+        desc: 'Semua Materi (Campuran): Gabungan soal dari pengenalan bahan pangan, fungsi zat gizi, gizi seimbang, hingga label & pola makan sehat.'
+      }
+    };
+
+    // ==================== 5. DATA TANTANGAN, FAKTA GIZI & KANTIN SEHAT ====================
+    const CHALLENGES = [
+      { title: 'Sebutkan 3 Sumber Protein!', task: 'Sebutkan 3 bahan makanan sumber protein (boleh hewani atau nabati) di depan pemain lain.', bonusCoins: 150, bonusPoints: 100 },
+      { title: 'Rancang Menu Sarapan Sehat', task: 'Susun 1 menu sarapan sehat yang memuat karbohidrat, protein, dan sayur/buah.', bonusCoins: 150, bonusPoints: 100 },
+      { title: 'Tebak Kelompok Pangan', task: 'Jelaskan perbedaan fungsi karbohidrat dan protein secara singkat dan jelas.', bonusCoins: 140, bonusPoints: 100 },
+      { title: 'Kebiasaan Bersih Sebelum Makan', task: 'Sebutkan langkah penting mencuci tangan pakai air mengalir dan sabun sebelum makan.', bonusCoins: 120, bonusPoints: 90 },
+      { title: 'Cek Gizi Bekal Sekolah', task: 'Sebutkan 2 contoh buah segar dan 2 contoh sayuran yang cocok untuk bekal sekolah.', bonusCoins: 140, bonusPoints: 100 }
+    ];
+
+    const NUTRITION_FACTS = [
+      'Dalam konsep Isi Piringku, setengah piring idealnya diisi oleh sayur dan buah, sedangkan setengahnya lagi oleh makanan pokok dan lauk pauk.',
+      'Minum air putih yang cukup membantu menjaga konsentrasi belajar, suhu tubuh, dan fungsi ginjal sepanjang hari.',
+      'Mengombinasikan protein hewani (seperti ikan, telur, ayam) dan nabati (seperti tempe, tahu, kacang-kacangan) membuat menu makin beragam.',
+      'Sarapan bergizi membantu mencegah rasa lemas dan mengantuk saat jam pelajaran pertama di sekolah.'
+    ];
+
+    const KANTIN_MENUS = [
+      { name: 'Nasi + Pepes Ikan + Tumis Bayam + Pepaya', desc: 'Menu lengkap 4 unsur Isi Piringku', bonus: 180 },
+      { name: 'Roti Gandum + Telur Rebus + Pisang', desc: 'Praktis & berenergi untuk pagi hari', bonus: 150 },
+      { name: 'Bubur Kacang Hijau + Potongan Apel', desc: 'Sumber serat, protein nabati & vitamin', bonus: 150 }
+    ];
+
+    // ==================== 6. STATUS PERMAINAN (GAME STATE) ====================
+    let gameState = {
+      players: [],
+      currentPlayerIdx: 0,
+      topic: 'fungsi',
+      durationMinutes: 30,
+      remainingSeconds: 1800,
+      timerId: null,
+      isRolling: false,
+      tileOwners: {}, // tileId -> playerIndex
+      history: []
+    };
+
+    // ==================== 7. LAYAR PENGATURAN & INISIALISASI ====================
+    function updateTopicPreview() {
+      const diffEl = document.getElementById('difficultySelect');
+      const previewEl = document.getElementById('topicPreviewText');
+      if (!diffEl || !previewEl) return;
+      const meta = TOPIC_META[diffEl.value] || TOPIC_META.fungsi;
+      const parts = meta.desc.split(':');
+      previewEl.innerHTML = `<strong>${parts[0]}:</strong>${parts.slice(1).join(':')}`;
+    }
+
+    function renderPlayerSetupInputs() {
+      const countEl = document.getElementById('playerCountSelect');
+      const container = document.getElementById('playerInputsContainer');
+      if (!countEl || !container) return;
+
+      const count = parseInt(countEl.value, 10) || 4;
+      container.innerHTML = '';
+
+      for (let i = 0; i < count; i++) {
+        const defaultChar = CHARACTERS[i % CHARACTERS.length];
+        const card = document.createElement('div');
+        card.id = `setup-card-${i}`;
+        card.className = `p-3 rounded-2xl border-2 border-slate-900 ${defaultChar.bg} flex items-center gap-3 shadow-[0_3px_0_#0F172A] transition`;
+        card.innerHTML = `
+          <div class="w-12 h-12 rounded-2xl bg-white border-2 border-slate-900 flex items-center justify-center text-2xl shrink-0 shadow-xs" id="setup-preview-${i}">
+            ${defaultChar.emoji}
+          </div>
+          <div class="flex-1 min-w-0">
+            <label class="block text-[11px] font-extrabold text-slate-800 mb-1">Pemain ${i + 1}</label>
+            <input type="text" id="player-name-${i}" value="Pemain ${i + 1}" maxlength="16"
+              class="w-full px-2.5 py-1.5 rounded-xl bg-white border-2 border-slate-900 text-xs sm:text-sm font-bold text-slate-900 focus:outline-none" />
+          </div>
+          <div class="shrink-0">
+            <label class="block text-[11px] font-extrabold text-slate-800 mb-1">Pion</label>
+            <select id="player-char-${i}" onchange="onSetupCharChange(${i})"
+              class="px-2 py-1.5 rounded-xl bg-white border-2 border-slate-900 text-xs font-extrabold text-slate-900 focus:outline-none cursor-pointer">
+              ${CHARACTERS.map(c => `<option value="${c.id}" ${c.id === defaultChar.id ? 'selected' : ''}>${c.emoji} ${c.name}</option>`).join('')}
+            </select>
+          </div>
+        `;
+        container.appendChild(card);
+      }
+    }
+
+    function onSetupCharChange(idx) {
+      const sel = document.getElementById(`player-char-${idx}`);
+      const prev = document.getElementById(`setup-preview-${idx}`);
+      const card = document.getElementById(`setup-card-${idx}`);
+      if (!sel || !prev) return;
+      const ch = CHARACTERS.find(c => c.id === sel.value) || CHARACTERS[0];
+      prev.textContent = ch.emoji;
+      if (card) {
+        card.className = `p-3 rounded-2xl border-2 border-slate-900 ${ch.bg} flex items-center gap-3 shadow-[0_3px_0_#0F172A] transition`;
+      }
+    }
+
+    function startNewGame() {
+      const countEl = document.getElementById('playerCountSelect');
+      const diffEl = document.getElementById('difficultySelect');
+      const durEl = document.getElementById('durationSelect');
+
+      const count = countEl ? (parseInt(countEl.value, 10) || 4) : 4;
+      const topic = diffEl ? diffEl.value : 'fungsi';
+      const durationMinutes = durEl ? (parseInt(durEl.value, 10) || 0) : 30;
+
+      const usedChars = new Set();
+      const players = [];
+
+      for (let i = 0; i < count; i++) {
+        const nameInput = document.getElementById(`player-name-${i}`);
+        const charSelect = document.getElementById(`player-char-${i}`);
+        const rawName = nameInput ? nameInput.value.trim() : '';
+        const name = rawName || `Pemain ${i + 1}`;
+
+        let chosenId = charSelect ? charSelect.value : CHARACTERS[i % CHARACTERS.length].id;
+        if (usedChars.has(chosenId)) {
+          const fallback = CHARACTERS.find(c => !usedChars.has(c.id));
+          if (fallback) chosenId = fallback.id;
+        }
+        usedChars.add(chosenId);
+
+        const charObj = CHARACTERS.find(c => c.id === chosenId) || CHARACTERS[i % CHARACTERS.length];
+
+        players.push({
+          id: i,
+          name,
+          char: charObj,
+          pos: 0,
+          coins: 1500,
+          ownedTiles: [],
+          smallTokens: 0,
+          fullPlateTokens: 0,
+          bonusPoints: 0,
+          skipTurn: false
+        });
+      }
+
+      clearInterval(gameState.timerId);
+      closeModalOnly();
+
+      gameState = {
+        players,
+        currentPlayerIdx: 0,
+        topic,
+        durationMinutes,
+        remainingSeconds: durationMinutes * 60,
+        timerId: null,
+        isRolling: false,
+        tileOwners: {},
+        history: []
+      };
+
+      const topicBadge = document.getElementById('activeTopicBadge');
+      if (topicBadge && TOPIC_META[topic]) {
+        topicBadge.textContent = TOPIC_META[topic].shortLabel;
+      }
+
+      document.getElementById('setupScreen').classList.add('hidden');
+      document.getElementById('endScreen').classList.add('hidden');
+      document.getElementById('gameScreen').classList.remove('hidden');
+
+      buildBoardGrid();
+      updateAllUI();
+      updatePovForPlayer(players[0], true);
+      highlightActiveTile(0);
+      startTimer();
+      sfx.buy();
+      logAction(`Permainan dimulai! POV mengikuti ${players[0].char.emoji} ${players[0].name}. Lempar dadu untuk jalan!`);
+    }
+
+    function getGridCoords(index) {
+      if (index >= 0 && index <= 7) return { row: 1, col: index + 1 };
+      if (index >= 8 && index <= 13) return { row: index - 6, col: 8 };
+      if (index >= 14 && index <= 21) return { row: 8, col: 22 - index };
+      return { row: 29 - index, col: 1 };
+    }
+
+    function buildBoardGrid() {
+      const board = document.getElementById('boardGrid');
+      if (!board) return;
+      board.querySelectorAll('.board-tile').forEach(el => el.remove());
+
+      BOARD_TILES.forEach(tile => {
+        const { row, col } = getGridCoords(tile.id);
+        const el = document.createElement('div');
+        el.id = `tile-${tile.id}`;
+        el.style.gridRow = row;
+        el.style.gridColumn = col;
+        el.onclick = () => showTileDetailModal(tile.id);
+
+        let headerSection = '';
+        let bgClass = 'bg-gradient-to-br from-amber-100 via-white to-sky-100';
+        let patternClass = 'tile-pattern-dots';
+        let artRingClass = 'bg-white/90 border-slate-800';
+        let priceTag = '';
+
+        if (tile.type === 'food') {
+          const gm = GROUP_META[tile.group];
+          bgClass = gm.tileBg;
+          patternClass = gm.patternClass;
+          artRingClass = gm.artRing;
+          headerSection = `
+            <div class="w-full ${gm.colorBar} border-b-2 border-slate-900 px-1 py-0.5 flex items-center justify-between min-h-[19px] sm:min-h-[23px] relative z-10">
+              <span class="text-[6px] sm:text-[8px] font-black tracking-tight text-slate-950/90 uppercase bg-white/75 px-1 rounded-xs border border-slate-900/30">${gm.shortBadge}</span>
+              <div id="house-dock-${tile.id}" class="house-3d-dock"></div>
+            </div>
+          `;
+          priceTag = `<span class="text-[8px] sm:text-[10px] font-extrabold ${gm.priceBadge} px-1.5 py-0.2 rounded-full border shadow-2xs mt-0.5">${tile.price} Kkal</span>`;
+        } else if (tile.type === 'start') {
+          bgClass = 'bg-gradient-to-br from-emerald-300 via-yellow-200 to-sky-300';
+          patternClass = 'tile-pattern-stripes';
+          artRingClass = 'bg-gradient-to-br from-amber-200 to-emerald-100 border-emerald-800';
+          priceTag = `<span class="text-[8px] sm:text-[9px] font-extrabold text-white bg-gradient-to-r from-emerald-600 to-teal-700 px-1.5 rounded-full border border-slate-900 shadow-2xs mt-0.5">+200 Kkal</span>`;
+        } else if (tile.type === 'uks') {
+          bgClass = 'bg-gradient-to-br from-sky-300 via-cyan-200 to-indigo-200';
+          patternClass = 'tile-pattern-grid';
+          artRingClass = 'bg-gradient-to-br from-white to-sky-100 border-sky-700';
+          priceTag = `<span class="text-[7px] sm:text-[9px] font-extrabold text-white bg-sky-600 px-1.5 rounded-full border border-slate-900 mt-0.5">+100 Kkal</span>`;
+        } else if (tile.type === 'gotouks') {
+          bgClass = 'bg-gradient-to-br from-amber-300 via-orange-200 to-rose-200';
+          patternClass = 'tile-pattern-stripes';
+          artRingClass = 'bg-gradient-to-br from-amber-100 to-orange-100 border-amber-800';
+          priceTag = `<span class="text-[7px] sm:text-[9px] font-extrabold text-slate-950 bg-amber-300 px-1.5 rounded-full border border-slate-900 mt-0.5">Perawatan</span>`;
+        } else if (tile.type === 'kantin') {
+          bgClass = 'bg-gradient-to-br from-lime-300 via-emerald-200 to-teal-300';
+          patternClass = 'tile-pattern-dots';
+          artRingClass = 'bg-gradient-to-br from-lime-100 to-emerald-100 border-emerald-700';
+          priceTag = `<span class="text-[7px] sm:text-[9px] font-extrabold text-white bg-emerald-600 px-1.5 rounded-full border border-slate-900 mt-0.5">Bonus Menu</span>`;
+        } else if (tile.type === 'junk') {
+          bgClass = 'bg-gradient-to-br from-rose-300 via-red-200 to-amber-200';
+          patternClass = 'tile-pattern-stripes';
+          artRingClass = 'bg-gradient-to-br from-rose-200 to-amber-100 border-rose-700';
+          priceTag = `<span class="text-[8px] sm:text-[9px] font-extrabold text-white bg-gradient-to-r from-red-600 to-rose-700 px-1.5 rounded-full border border-slate-900 shadow-2xs mt-0.5">-${tile.penalty} Kkal</span>`;
+        } else if (tile.type === 'question') {
+          bgClass = 'bg-gradient-to-br from-violet-300 via-fuchsia-200 to-pink-200';
+          patternClass = 'tile-pattern-dots';
+          artRingClass = 'bg-gradient-to-br from-purple-200 to-fuchsia-100 border-purple-700';
+          priceTag = `<span class="text-[7px] sm:text-[9px] font-extrabold text-white bg-purple-600 px-1.5 rounded-full border border-slate-900 mt-0.5">Kuis Gizi</span>`;
+        } else if (tile.type === 'challenge') {
+          bgClass = 'bg-gradient-to-br from-fuchsia-300 via-amber-200 to-orange-300';
+          patternClass = 'tile-pattern-stripes';
+          artRingClass = 'bg-gradient-to-br from-amber-200 to-pink-100 border-fuchsia-700';
+          priceTag = `<span class="text-[7px] sm:text-[9px] font-extrabold text-slate-950 bg-amber-300 px-1.5 rounded-full border border-slate-900 mt-0.5">Misi Poin</span>`;
+        } else if (tile.type === 'info') {
+          bgClass = 'bg-gradient-to-br from-yellow-300 via-amber-200 to-cyan-200';
+          patternClass = 'tile-pattern-grid';
+          artRingClass = 'bg-gradient-to-br from-yellow-100 to-amber-100 border-amber-700';
+          priceTag = `<span class="text-[7px] sm:text-[9px] font-extrabold text-slate-950 bg-yellow-300 px-1.5 rounded-full border border-slate-900 mt-0.5">+100 Kkal</span>`;
+        }
+
+        const sub1 = tile.subIcons && tile.subIcons[0] ? tile.subIcons[0] : '✨';
+        const sub2 = tile.subIcons && tile.subIcons[1] ? tile.subIcons[1] : '🌟';
+        const wmIcon = tile.wmIcon || tile.icon;
+
+        el.className = `board-tile ${bgClass}`;
+        el.innerHTML = `
+          <div class="absolute inset-0 ${patternClass} pointer-events-none opacity-85"></div>
+          <div class="absolute -right-1.5 bottom-5 text-2xl sm:text-4xl opacity-20 pointer-events-none select-none rotate-12">${wmIcon}</div>
+          ${headerSection}
+          <div class="flex-1 flex flex-col items-center justify-center px-0.5 py-0.5 text-center leading-tight relative z-10">
+            <div class="relative inline-flex items-center justify-center px-1.5 py-0.5 rounded-2xl border ${artRingClass} shadow-2xs">
+              <span class="text-[8px] sm:text-[10px] -mr-0.5 opacity-90">${sub1}</span>
+              <span class="text-sm sm:text-lg md:text-xl leading-none drop-shadow-xs mx-0.5">${tile.icon}</span>
+              <span class="text-[8px] sm:text-[10px] -ml-0.5 opacity-90">${sub2}</span>
+            </div>
+            <span class="text-[7px] sm:text-[9px] font-black text-slate-950 line-clamp-2 mt-0.5 drop-shadow-[0_1px_0_rgba(255,255,255,0.9)]">${tile.name}</span>
+            ${priceTag}
+          </div>
+          <div id="tokens-tile-${tile.id}" class="safe-pawn-zone" title="Zona Aman Pion"></div>
+        `;
+        board.appendChild(el);
+      });
+    }
+
+    function createHouseSVG(charObj, isCompleteKitchen = false) {
+      const fillColor = charObj.wallColor || '#FEF3C7';
+      const roofColor = charObj.roofColor || charObj.color;
+      const accentColor = charObj.color;
+
+      if (isCompleteKitchen) {
+        return `
+          <span class="house-3d-item" title="Rumah Pangan Utama (${charObj.name})">
+            <svg viewBox="0 0 32 26" class="w-5 h-4 sm:w-6 sm:h-5">
+              <rect x="21" y="2" width="4" height="7" fill="${accentColor}" stroke="#0F172A" stroke-width="1.4"/>
+              <polygon points="16,2 30,11 26,11 26,24 6,24 6,11 2,11" fill="${fillColor}" stroke="#FACC15" stroke-width="2.2" stroke-linejoin="round"/>
+              <polygon points="16,2 30,11 2,11" fill="${roofColor}" stroke="#0F172A" stroke-width="1.5" stroke-linejoin="round"/>
+              <rect x="13.5" y="15" width="5" height="9" fill="${accentColor}" stroke="#0F172A" stroke-width="1.2"/>
+              <rect x="8.5" y="14" width="3.5" height="3.5" fill="#FEF08A" stroke="#0F172A" stroke-width="1"/>
+              <rect x="20" y="14" width="3.5" height="3.5" fill="#FEF08A" stroke="#0F172A" stroke-width="1"/>
+            </svg>
+          </span>
+        `;
+      }
+      return `
+        <span class="house-3d-item" title="Rumah Hak Milik (${charObj.name})">
+          <svg viewBox="0 0 26 23" class="w-3.5 h-3.5 sm:w-4 sm:h-4">
+            <rect x="17.5" y="2.5" width="3" height="5" fill="${accentColor}" stroke="#0F172A" stroke-width="1.2"/>
+            <polygon points="13,2 24,10 21,10 21,21 5,21 5,10 2,10" fill="${fillColor}" stroke="#0F172A" stroke-width="1.6" stroke-linejoin="round"/>
+            <polygon points="13,2 24,10 2,10" fill="${roofColor}" stroke="#0F172A" stroke-width="1.4" stroke-linejoin="round"/>
+            <rect x="11" y="14" width="4" height="7" fill="${accentColor}" stroke="#0F172A" stroke-width="1.1"/>
+            <rect x="7" y="13" width="2.8" height="2.8" fill="#FEF08A" stroke="#0F172A" stroke-width="0.9"/>
+          </svg>
+        </span>
+      `;
+    }
+
+    // ==================== 8. LOGIKA PENGHITUNG WAKTU ====================
+    function startTimer() {
+      const display = document.getElementById('timerDisplay');
+      if (!display) return;
+
+      if (gameState.durationMinutes === 0) {
+        display.textContent = 'Bebas';
+        return;
+      }
+
+      updateTimerDisplay();
+      gameState.timerId = setInterval(() => {
+        if (gameState.remainingSeconds > 0) {
+          gameState.remainingSeconds--;
+          updateTimerDisplay();
+          if (gameState.remainingSeconds === 0) {
+            clearInterval(gameState.timerId);
+            showToast('⏰ Waktu permainan telah habis! Menghitung pemenang...');
+            setTimeout(() => finishGameAndShowWinner(), 900);
+          }
+        }
+      }, 1000);
+    }
+
+    function updateTimerDisplay() {
+      const display = document.getElementById('timerDisplay');
+      if (!display || gameState.durationMinutes === 0) return;
+      const mins = Math.floor(gameState.remainingSeconds / 60);
+      const secs = gameState.remainingSeconds % 60;
+      display.textContent = `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+    }
+
+    // ==================== 9. LEMPAR DADU 3D & LANGKAH PION ====================
+    const DICE_FACES = ['⚀', '⚁', '⚂', '⚃', '⚄', '⚅'];
+
+    function handleRollDice() {
+      if (gameState.isRolling) return;
+      const modal = document.getElementById('gameModal');
+      if (modal && !modal.classList.contains('hidden')) return;
+
+      const player = gameState.players[gameState.currentPlayerIdx];
+      if (!player) return;
+
+      if (player.skipTurn) {
+        player.skipTurn = false;
+        sfx.penalty();
+        logAction(`${player.char.emoji} ${player.name} sedang beristirahat di UKS pada giliran ini.`);
+        showModal(`
+          <div class="p-6 text-center bg-gradient-to-b from-sky-50 to-white">
+            <div class="text-5xl mb-2">🏥</div>
+            <h3 class="font-display text-2xl font-bold text-slate-900">Istirahat di UKS</h3>
+            <p class="text-slate-600 text-sm mt-2 mb-5">
+              <strong>${player.char.emoji} ${player.name}</strong> melewatkan giliran ini untuk memulihkan kesehatan di UKS. Giliran berikutnya kamu sudah sehat dan bisa melangkah kembali!
+            </p>
+            <button type="button" onclick="closeModalAndNextTurn()" class="w-full py-3 rounded-2xl bg-gradient-to-r from-sky-500 to-indigo-600 text-white font-display font-bold text-base border-2 border-slate-900 cursor-pointer">Lanjut Giliran Berikutnya ➡️</button>
+          </div>
+        `);
+        return;
+      }
+
+      gameState.isRolling = true;
+      const rollBtn = document.getElementById('rollDiceBtn');
+      if (rollBtn) rollBtn.disabled = true;
+
+      const d1El = document.getElementById('die1');
+      const d2El = document.getElementById('die2');
+      if (d1El) d1El.classList.add('dice-rolling');
+      if (d2El) d2El.classList.add('dice-rolling');
+      sfx.dice();
+
+      let ticks = 0;
+      const anim = setInterval(() => {
+        if (d1El) d1El.textContent = DICE_FACES[Math.floor(Math.random() * 6)];
+        if (d2El) d2El.textContent = DICE_FACES[Math.floor(Math.random() * 6)];
+        ticks++;
+        if (ticks >= 11) {
+          clearInterval(anim);
+          if (d1El) d1El.classList.remove('dice-rolling');
+          if (d2El) d2El.classList.remove('dice-rolling');
+
+          const r1 = Math.floor(Math.random() * 6) + 1;
+          const r2 = Math.floor(Math.random() * 6) + 1;
+          if (d1El) d1El.textContent = DICE_FACES[r1 - 1];
+          if (d2El) d2El.textContent = DICE_FACES[r2 - 1];
+
+          const steps = r1 + r2;
+          logAction(`${player.char.emoji} ${player.name} melempar dadu (${r1} + ${r2} = ${steps} langkah).`);
+          movePlayerSteps(player, steps);
+        }
+      }, 55);
+    }
+
+    function movePlayerSteps(player, steps) {
+      let moved = 0;
+      const stepTimer = setInterval(() => {
+        player.pos = (player.pos + 1) % 28;
+        moved++;
+        sfx.step();
+
+        if (player.pos === 0 && moved < steps) {
+          player.coins += 200;
+          logAction(`${player.char.emoji} ${player.name} melewati Start Sarapan Sehat! Bonus +200 Koin Energi.`);
+          showToast(`🌅 ${player.name} melewati Start (+200 Koin Energi)!`);
+        }
+
+        renderTokensOnBoard(true);
+        highlightActiveTile(player.pos);
+        updatePovForPlayer(player, false);
+
+        if (moved >= steps) {
+          clearInterval(stepTimer);
+          updateAllUI();
+          const landedTile = BOARD_TILES[player.pos];
+          logAction(`${player.char.emoji} ${player.name} berhenti di petak "${landedTile.name}".`);
+          setTimeout(() => {
+            try {
+              resolveTileLanding(player, landedTile);
+            } catch (err) {
+              gameState.isRolling = false;
+              const rollBtn = document.getElementById('rollDiceBtn');
+              if (rollBtn) rollBtn.disabled = false;
+              closeModalAndNextTurn();
+            }
+          }, 380);
+        }
+      }, 220);
+    }
+
+    function highlightActiveTile(tileId) {
+      document.querySelectorAll('.board-tile').forEach(t => t.classList.remove('tile-active-highlight'));
+      const active = document.getElementById(`tile-${tileId}`);
+      if (active) active.classList.add('tile-active-highlight');
+    }
+
+    // ==================== 10. EVENT SAAT PION BERHENTI DI PETAK ====================
+    function resolveTileLanding(player, tile) {
+      if (tile.type === 'start') {
+        player.coins += 200;
+        sfx.good();
+        updateAllUI();
+        showModal(`
+          <div class="p-6 text-center bg-gradient-to-b from-emerald-50 to-white">
+            <div class="text-5xl mb-2">🌅</div>
+            <h3 class="font-display text-2xl font-bold text-emerald-700">Start Sarapan Sehat!</h3>
+            <p class="text-slate-600 text-sm mt-2 mb-5">
+              <strong>${player.char.emoji} ${player.name}</strong> berhenti di garis Start Sarapan Sehat dan memperoleh energi tambahan sebesar <strong>+200 Koin Energi</strong>!
+            </p>
+            <button type="button" onclick="closeModalAndNextTurn()" class="w-full py-3 rounded-2xl bg-gradient-to-r from-emerald-500 to-teal-600 hover:from-emerald-600 hover:to-teal-700 text-white font-display font-bold text-base border-2 border-slate-900 cursor-pointer">Lanjut Giliran ➡️</button>
+          </div>
+        `);
+        return;
+      }
+
+      if (tile.type === 'food') {
+        const ownerIdx = gameState.tileOwners[tile.id];
+        const gm = GROUP_META[tile.group];
+
+        if (ownerIdx === undefined) {
+          const canAfford = player.coins >= tile.price;
+          showModal(`
+            <div class="p-5 sm:p-6 bg-gradient-to-b from-amber-50/70 to-white">
+              <div class="flex items-center justify-between gap-2 mb-3">
+                <span class="px-3 py-1 rounded-full text-xs font-extrabold border-2 border-slate-900 ${gm.colorBar}">${gm.icon} ${gm.label}</span>
+                <span class="text-xs font-extrabold text-slate-600 bg-slate-100 px-2.5 py-0.5 rounded-full border border-slate-300">Petak #${tile.id}</span>
+              </div>
+              <div class="text-center mb-4">
+                <div class="text-5xl mb-1.5">${tile.icon}</div>
+                <h3 class="font-display text-2xl font-bold text-slate-900">${tile.name}</h3>
+                <p class="text-xs text-slate-700 mt-1"><strong>Zat Gizi:</strong> ${tile.nutrient}</p>
+                <p class="text-xs text-slate-700 mt-0.5"><strong>Manfaat:</strong> ${tile.benefit}</p>
+              </div>
+              <div class="bg-gradient-to-r from-amber-100 to-yellow-100 border-2 border-amber-500 rounded-2xl p-3 mb-3 flex items-center justify-between text-xs sm:text-sm font-extrabold">
+                <span>Harga Hak Milik + Rumah 3D:</span>
+                <span class="text-amber-950">${tile.price} Koin Energi</span>
+              </div>
+              <div class="bg-sky-50 border border-sky-300 rounded-xl p-2.5 mb-5 flex items-center justify-between text-xs font-bold text-slate-700">
+                <span>Biaya Singgah Lawan:</span>
+                <span class="text-sky-900 font-extrabold">${tile.toll} Koin Energi</span>
+              </div>
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                <button type="button" onclick="buyFoodTile(${tile.id})" ${!canAfford ? 'disabled' : ''}
+                  class="py-3 px-4 rounded-2xl bg-gradient-to-r from-emerald-500 to-teal-600 hover:from-emerald-600 hover:to-teal-700 disabled:opacity-45 disabled:cursor-not-allowed text-white font-display font-bold text-sm sm:text-base border-2 border-slate-900 shadow-[0_3px_0_#0F172A] cursor-pointer">
+                  ${canAfford ? `🏠 Beli (${tile.price} Kkal)` : 'Koin Tidak Cukup'}
+                </button>
+                <button type="button" onclick="closeModalAndNextTurn()"
+                  class="py-3 px-4 rounded-2xl bg-slate-200 hover:bg-slate-300 text-slate-900 font-display font-bold text-sm sm:text-base border-2 border-slate-900 cursor-pointer">
+                  Lewati ➡️
+                </button>
+              </div>
+            </div>
+          `);
+        } else if (ownerIdx === player.id) {
+          sfx.good();
+          showModal(`
+            <div class="p-6 text-center bg-gradient-to-b from-emerald-50 to-white">
+              <div class="text-5xl mb-2">🏠${tile.icon}</div>
+              <h3 class="font-display text-2xl font-bold text-slate-900">Rumah Pangan Milikmu!</h3>
+              <p class="text-slate-600 text-sm mt-2 mb-5">
+                <strong>${player.char.emoji} ${player.name}</strong> mengunjungi aset <strong>${tile.name}</strong> yang sudah memiliki tanda Rumah 3D milikmu. Aman tanpa biaya singgah!
+              </p>
+              <button type="button" onclick="closeModalAndNextTurn()" class="w-full py-3 rounded-2xl bg-gradient-to-r from-emerald-500 to-teal-600 text-white font-display font-bold text-base border-2 border-slate-900 cursor-pointer">Lanjut Giliran ➡️</button>
+            </div>
+          `);
+        } else {
+          const owner = gameState.players[ownerIdx];
+          const paid = Math.min(player.coins, tile.toll);
+          player.coins -= paid;
+          owner.coins += paid;
+          sfx.penalty();
+          updateAllUI();
+          showModal(`
+            <div class="p-6 text-center bg-gradient-to-b from-rose-50 to-white">
+              <div class="text-4xl mb-2">🏠 ➡️ ${owner.char.emoji}</div>
+              <h3 class="font-display text-2xl font-bold text-rose-700">Biaya Singgah Aset Pangan</h3>
+              <p class="text-slate-600 text-sm mt-2 mb-5">
+                Petak <strong>${tile.name}</strong> memiliki Rumah 3D milik <strong>${owner.char.emoji} ${owner.name}</strong>. <strong>${player.name}</strong> membayar biaya singgah sebesar <strong>${paid} Koin Energi</strong>.
+              </p>
+              <button type="button" onclick="closeModalAndNextTurn()" class="w-full py-3 rounded-2xl bg-slate-900 text-white font-display font-bold text-base cursor-pointer">Bayar & Lanjut ➡️</button>
+            </div>
+          `);
+        }
+        return;
+      }
+
+      if (tile.type === 'question') {
+        openQuestionModal(player);
+        return;
+      }
+
+      if (tile.type === 'challenge') {
+        openChallengeModal(player);
+        return;
+      }
+
+      if (tile.type === 'info') {
+        const fact = NUTRITION_FACTS[Math.floor(Math.random() * NUTRITION_FACTS.length)];
+        player.coins += 100;
+        player.bonusPoints += 50;
+        sfx.good();
+        updateAllUI();
+        showModal(`
+          <div class="p-6 bg-gradient-to-b from-amber-50 to-white">
+            <div class="text-center mb-3">
+              <div class="text-5xl mb-1.5">💡</div>
+              <h3 class="font-display text-2xl font-bold text-amber-800">Informasi Gizi</h3>
+            </div>
+            <div class="p-4 rounded-2xl bg-gradient-to-r from-amber-100 to-yellow-100 border-2 border-amber-400 text-sm text-slate-900 leading-relaxed mb-4 font-medium">
+              “${fact}”
+            </div>
+            <p class="text-xs font-extrabold text-emerald-700 text-center mb-5">
+              Bonus Edukasi: +100 Koin Energi & +50 Poin!
+            </p>
+            <button type="button" onclick="closeModalAndNextTurn()" class="w-full py-3 rounded-2xl bg-gradient-to-r from-emerald-500 to-teal-600 hover:from-emerald-600 hover:to-teal-700 text-white font-display font-bold text-base border-2 border-slate-900 cursor-pointer">Lanjut Giliran ➡️</button>
+          </div>
+        `);
+        return;
+      }
+
+      if (tile.type === 'junk') {
+        const lost = Math.min(player.coins, tile.penalty);
+        player.coins -= lost;
+        sfx.penalty();
+        updateAllUI();
+        showModal(`
+          <div class="p-6 text-center bg-gradient-to-b from-rose-50 to-white">
+            <div class="text-5xl mb-2">${tile.icon}</div>
+            <h3 class="font-display text-2xl font-bold text-rose-700">Peringatan Junk Food!</h3>
+            <p class="text-slate-600 text-sm mt-2 mb-4">${tile.desc}</p>
+            <div class="py-2.5 px-4 rounded-2xl bg-rose-100 border-2 border-rose-400 text-rose-950 font-extrabold text-sm mb-5">
+              -${lost} Koin Energi
+            </div>
+            <button type="button" onclick="closeModalAndNextTurn()" class="w-full py-3 rounded-2xl bg-slate-900 text-white font-display font-bold text-base cursor-pointer">Lanjut Giliran ➡️</button>
+          </div>
+        `);
+        return;
+      }
+
+      if (tile.type === 'kantin') {
+        showModal(`
+          <div class="p-5 sm:p-6 bg-gradient-to-b from-teal-50 to-white">
+            <div class="text-center mb-4">
+              <div class="text-5xl mb-1.5">🥗</div>
+              <h3 class="font-display text-2xl font-bold text-emerald-800">Kantin Sehat</h3>
+              <p class="text-xs sm:text-sm text-slate-600 mt-1">Pilih 1 menu bergizi seimbang di bawah ini untuk mendapatkan bonus Koin Energi!</p>
+            </div>
+            <div class="space-y-2.5 mb-4">
+              ${KANTIN_MENUS.map((m, idx) => `
+                <button type="button" onclick="selectKantinMenu(${idx})"
+                  class="w-full text-left p-3.5 rounded-2xl bg-gradient-to-r from-emerald-100 to-lime-100 hover:from-emerald-200 hover:to-lime-200 border-2 border-slate-900 shadow-[0_2px_0_#0F172A] transition cursor-pointer flex items-center justify-between gap-2">
+                  <div>
+                    <div class="font-extrabold text-xs sm:text-sm text-slate-900">${m.name}</div>
+                    <div class="text-[11px] text-slate-700">${m.desc}</div>
+                  </div>
+                  <span class="shrink-0 px-2.5 py-1 rounded-xl bg-emerald-600 text-white font-extrabold text-xs border border-slate-900">+${m.bonus} Kkal</span>
+                </button>
+              `).join('')}
+            </div>
+          </div>
+        `);
+        return;
+      }
+
+      if (tile.type === 'uks') {
+        player.coins += 100;
+        sfx.good();
+        updateAllUI();
+        showModal(`
+          <div class="p-6 text-center bg-gradient-to-b from-sky-50 to-white">
+            <div class="text-5xl mb-2">🏥</div>
+            <h3 class="font-display text-2xl font-bold text-sky-800">Pos Kesehatan UKS</h3>
+            <p class="text-slate-600 text-sm mt-2 mb-5">
+              <strong>${player.char.emoji} ${player.name}</strong> mengecek status gizi & kebugaran di UKS dan mendapat bonus pemulihan <strong>+100 Koin Energi</strong>!
+            </p>
+            <button type="button" onclick="closeModalAndNextTurn()" class="w-full py-3 rounded-2xl bg-gradient-to-r from-sky-500 to-cyan-600 text-white font-display font-bold text-base border-2 border-slate-900 cursor-pointer">Lanjut Giliran ➡️</button>
+          </div>
+        `);
+        return;
+      }
+
+      if (tile.type === 'gotouks') {
+        showModal(`
+          <div class="p-6 text-center bg-gradient-to-b from-amber-50 to-white">
+            <div class="text-5xl mb-2">🩺</div>
+            <h3 class="font-display text-2xl font-bold text-amber-800">Masuk UKS</h3>
+            <p class="text-slate-600 text-sm mt-2 mb-5">${tile.desc}</p>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              <button type="button" onclick="payToLeaveUks(${tile.penalty})" ${player.coins < tile.penalty ? 'disabled' : ''}
+                class="py-3 px-4 rounded-2xl bg-emerald-500 hover:bg-emerald-600 disabled:opacity-45 text-white font-display font-bold text-sm border-2 border-slate-900 cursor-pointer">
+                💊 Bayar ${tile.penalty} Kkal
+              </button>
+              <button type="button" onclick="restOneTurnInUks()"
+                class="py-3 px-4 rounded-2xl bg-amber-300 hover:bg-amber-400 text-slate-950 font-display font-bold text-sm border-2 border-slate-900 cursor-pointer">
+                🛏️ Istirahat 1 Giliran
+              </button>
+            </div>
+          </div>
+        `);
+        return;
+      }
+
+      closeModalAndNextTurn();
+    }
+
+    // ==================== 11. AKSI PEMBELIAN ASET, KUIS & TANTANGAN ====================
+    function buyFoodTile(tileId) {
+      const player = gameState.players[gameState.currentPlayerIdx];
+      const tile = BOARD_TILES[tileId];
+      if (!player || !tile || gameState.tileOwners[tileId] !== undefined) return;
+      if (player.coins < tile.price) return;
+
+      player.coins -= tile.price;
+      gameState.tileOwners[tileId] = player.id;
+      player.ownedTiles.push(tileId);
+      player.smallTokens += 1;
+
+      const earnedFullPlate = checkAndAwardFullPlate(player);
+      sfx.buy();
+      updateAllUI();
+
+      logAction(`${player.char.emoji} ${player.name} membeli "${tile.name}" (${tile.price} Kkal) & membangun Rumah 3D!`);
+
+      showModal(`
+        <div class="p-6 text-center bg-gradient-to-b from-emerald-50 via-amber-50/40 to-white">
+          <div class="text-5xl mb-2">🏠✨</div>
+          <h3 class="font-display text-2xl font-bold text-emerald-700">Aset Pangan Terbeli!</h3>
+          <p class="text-slate-700 text-sm mt-2 mb-4">
+            <strong>${player.char.emoji} ${player.name}</strong> resmi memiliki <strong>${tile.name}</strong> dan memperoleh <strong>+1 Token Porsi Kecil</strong>!
+          </p>
+          ${earnedFullPlate ? `
+            <div class="p-3.5 rounded-2xl bg-gradient-to-r from-amber-200 via-yellow-200 to-orange-200 border-2 border-slate-900 text-slate-950 font-extrabold text-xs sm:text-sm mb-4 shadow-sm">
+              🎉 SELAMAT! Unsur Karbohidrat + Protein + Sayur/Buah + Mineral lengkap! Kamu meraih <strong>+1 Token Piring Lengkap (+500 Poin)</strong>!
+            </div>
+          ` : ''}
+          <button type="button" onclick="closeModalAndNextTurn()" class="w-full py-3 rounded-2xl bg-gradient-to-r from-emerald-500 to-teal-600 text-white font-display font-bold text-base border-2 border-slate-900 cursor-pointer">Lanjut Giliran ➡️</button>
+        </div>
+      `);
+    }
+
+    function checkAndAwardFullPlate(player) {
+      const ownedGroups = new Set(player.ownedTiles.map(id => BOARD_TILES[id].group));
+      const hasKarbo = ownedGroups.has('karbo');
+      const hasProtein = ownedGroups.has('protein');
+      const hasSayurOrBuah = ownedGroups.has('sayur') || ownedGroups.has('buah');
+      const hasMineral = ownedGroups.has('mineral');
+
+      const possibleSets = (hasKarbo && hasProtein && hasSayurOrBuah && hasMineral) ? 1 : 0;
+      const countKarbo = player.ownedTiles.filter(id => BOARD_TILES[id].group === 'karbo').length;
+      const countProtein = player.ownedTiles.filter(id => BOARD_TILES[id].group === 'protein').length;
+      const countSayurBuah = player.ownedTiles.filter(id => ['sayur', 'buah'].includes(BOARD_TILES[id].group)).length;
+      const countMineral = player.ownedTiles.filter(id => BOARD_TILES[id].group === 'mineral').length;
+
+      const totalSets = possibleSets ? Math.min(countKarbo, countProtein, countSayurBuah, countMineral) : 0;
+      if (totalSets > player.fullPlateTokens) {
+        player.fullPlateTokens = totalSets;
+        return true;
+      }
+      return false;
+    }
+
+    function selectKantinMenu(menuIdx) {
+      const player = gameState.players[gameState.currentPlayerIdx];
+      const menu = KANTIN_MENUS[menuIdx];
+      if (!player || !menu) return;
+      player.coins += menu.bonus;
+      player.bonusPoints += 60;
+      sfx.good();
+      updateAllUI();
+      logAction(`${player.char.emoji} ${player.name} memilih menu sehat "${menu.name}" (+${menu.bonus} Kkal).`);
+      showModal(`
+        <div class="p-6 text-center bg-gradient-to-b from-emerald-50 to-white">
+          <div class="text-5xl mb-2">🍱</div>
+          <h3 class="font-display text-2xl font-bold text-emerald-700">Pilihan Menu Hebat!</h3>
+          <p class="text-slate-700 text-sm mt-2 mb-5">
+            Kamu memilih <strong>${menu.name}</strong> dan memperoleh <strong>+${menu.bonus} Koin Energi</strong> serta <strong>+60 Poin</strong>!
+          </p>
+          <button type="button" onclick="closeModalAndNextTurn()" class="w-full py-3 rounded-2xl bg-gradient-to-r from-emerald-500 to-teal-600 text-white font-display font-bold text-base border-2 border-slate-900 cursor-pointer">Lanjut Giliran ➡️</button>
+        </div>
+      `);
+    }
+
+    function payToLeaveUks(penalty) {
+      const player = gameState.players[gameState.currentPlayerIdx];
+      if (!player) return;
+      player.coins = Math.max(0, player.coins - penalty);
+      sfx.buy();
+      updateAllUI();
+      logAction(`${player.char.emoji} ${player.name} membayar ${penalty} Kkal di UKS agar tetap aktif pada giliran berikutnya.`);
+      closeModalAndNextTurn();
+    }
+
+    function restOneTurnInUks() {
+      const player = gameState.players[gameState.currentPlayerIdx];
+      if (!player) return;
+      player.skipTurn = true;
+      sfx.penalty();
+      updateAllUI();
+      logAction(`${player.char.emoji} ${player.name} beristirahat di UKS (melewati 1 giliran berikutnya).`);
+      closeModalAndNextTurn();
+    }
+
+    let activeQuestionObj = null;
+
+    function openQuestionModal(player) {
+      let pool = [];
+      if (gameState.topic === 'campuran') {
+        pool = [...QUESTION_BANK.pengenalan, ...QUESTION_BANK.fungsi, ...QUESTION_BANK.kebutuhan];
+      } else {
+        pool = QUESTION_BANK[gameState.topic] || QUESTION_BANK.fungsi;
+      }
+      activeQuestionObj = pool[Math.floor(Math.random() * pool.length)];
+
+      showModal(`
+        <div class="p-5 sm:p-6 bg-gradient-to-b from-purple-50 via-fuchsia-50/40 to-white">
+          <div class="flex items-center justify-between mb-3">
+            <span class="px-3 py-1 rounded-full bg-gradient-to-r from-purple-600 to-fuchsia-600 text-white font-extrabold text-xs border border-slate-900">❓ KARTU PERTANYAAN GIZI</span>
+            <span class="text-xs font-extrabold text-slate-700">${player.char.emoji} ${player.name}</span>
+          </div>
+          <h3 class="font-display text-lg sm:text-xl font-bold text-slate-900 mb-4 leading-snug">
+            ${activeQuestionObj.q}
+          </h3>
+          <div class="space-y-2.5" id="quizOptionsWrap">
+            ${activeQuestionObj.options.map((opt, i) => `
+              <button type="button" onclick="submitQuizAnswer(${i})"
+                class="w-full text-left p-3 rounded-2xl bg-white hover:bg-amber-100 border-2 border-slate-900 shadow-[0_2px_0_#0F172A] font-bold text-xs sm:text-sm text-slate-900 transition cursor-pointer flex items-center gap-2.5">
+                <span class="w-7 h-7 rounded-lg bg-gradient-to-br from-amber-300 to-orange-400 border border-slate-900 flex items-center justify-center font-extrabold shrink-0">${String.fromCharCode(65 + i)}</span>
+                <span>${opt}</span>
+              </button>
+            `).join('')}
+          </div>
+        </div>
+      `);
+    }
+
+    function submitQuizAnswer(selectedIdx) {
+      const player = gameState.players[gameState.currentPlayerIdx];
+      if (!player || !activeQuestionObj) return;
+
+      const isCorrect = selectedIdx === activeQuestionObj.ans;
+      if (isCorrect) {
+        player.coins += 180;
+        player.bonusPoints += 120;
+        sfx.good();
+        logAction(`${player.char.emoji} ${player.name} menjawab Pertanyaan Gizi dengan BENAR (+180 Kkal, +120 Poin)!`);
+      } else {
+        sfx.penalty();
+        logAction(`${player.char.emoji} ${player.name} kurang tepat menjawab Pertanyaan Gizi.`);
+      }
+      updateAllUI();
+
+      showModal(`
+        <div class="p-6 text-center ${isCorrect ? 'bg-gradient-to-b from-emerald-50 to-white' : 'bg-gradient-to-b from-rose-50 to-white'}">
+          <div class="text-5xl mb-2">${isCorrect ? '🎉' : '📘'}</div>
+          <h3 class="font-display text-2xl font-bold ${isCorrect ? 'text-emerald-700' : 'text-rose-700'}">
+            ${isCorrect ? 'Jawaban Benar!' : 'Belum Tepat'}
+          </h3>
+          <div class="mt-3 p-3.5 rounded-2xl bg-white border-2 border-slate-900 text-left text-xs sm:text-sm text-slate-800 mb-4">
+            <div class="font-extrabold text-emerald-700 mb-1">Jawaban Tepat: ${activeQuestionObj.options[activeQuestionObj.ans]}</div>
+            <p>${activeQuestionObj.exp}</p>
+          </div>
+          <div class="font-extrabold text-xs sm:text-sm mb-5 ${isCorrect ? 'text-emerald-700' : 'text-slate-600'}">
+            ${isCorrect ? 'Hadiah: +180 Koin Energi & +120 Poin!' : 'Tetap semangat belajar gizi seimbang!'}
+          </div>
+          <button type="button" onclick="closeModalAndNextTurn()" class="w-full py-3 rounded-2xl bg-slate-900 text-white font-display font-bold text-base cursor-pointer">Lanjut Giliran ➡️</button>
+        </div>
+      `);
+    }
+
+    let activeChallengeObj = null;
+
+    function openChallengeModal(player) {
+      activeChallengeObj = CHALLENGES[Math.floor(Math.random() * CHALLENGES.length)];
+      showModal(`
+        <div class="p-5 sm:p-6 bg-gradient-to-b from-amber-50 via-orange-50/50 to-white">
+          <div class="flex items-center justify-between mb-3">
+            <span class="px-3 py-1 rounded-full bg-gradient-to-r from-amber-400 to-orange-500 text-slate-950 font-extrabold text-xs border border-slate-900">⚡ KARTU TANTANGAN GIZI</span>
+            <span class="text-xs font-extrabold text-slate-700">${player.char.emoji} ${player.name}</span>
+          </div>
+          <h3 class="font-display text-xl font-bold text-slate-900 mb-2">${activeChallengeObj.title}</h3>
+          <div class="p-4 rounded-2xl bg-white border-2 border-slate-900 text-sm text-slate-800 leading-relaxed mb-4">
+            ${activeChallengeObj.task}
+          </div>
+          <p class="text-xs font-bold text-slate-600 mb-4 text-center">
+            Apakah <strong>${player.name}</strong> berhasil menyelesaikan tantangan bersama teman bermain?
+          </p>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            <button type="button" onclick="resolveChallenge(true)" class="py-3 px-4 rounded-2xl bg-gradient-to-r from-emerald-500 to-teal-600 text-white font-display font-bold text-sm border-2 border-slate-900 cursor-pointer">
+              ✅ Berhasil (+${activeChallengeObj.bonusCoins} Kkal)
+            </button>
+            <button type="button" onclick="resolveChallenge(false)" class="py-3 px-4 rounded-2xl bg-slate-200 hover:bg-slate-300 text-slate-900 font-display font-bold text-sm border-2 border-slate-900 cursor-pointer">
+              ❌ Belum Berhasil
+            </button>
+          </div>
+        </div>
+      `);
+    }
+
+    function resolveChallenge(success) {
+      const player = gameState.players[gameState.currentPlayerIdx];
+      if (!player || !activeChallengeObj) return;
+      if (success) {
+        player.coins += activeChallengeObj.bonusCoins;
+        player.bonusPoints += activeChallengeObj.bonusPoints;
+        sfx.good();
+        logAction(`${player.char.emoji} ${player.name} menyelesaikan Tantangan Gizi (+${activeChallengeObj.bonusCoins} Kkal)!`);
+      } else {
+        sfx.penalty();
+        logAction(`${player.char.emoji} ${player.name} belum menyelesaikan Tantangan Gizi.`);
+      }
+      updateAllUI();
+      closeModalAndNextTurn();
+    }
+
+    function showTileDetailModal(tileId) {
+      const tile = BOARD_TILES[tileId];
+      if (!tile) return;
+      const ownerIdx = gameState.tileOwners[tileId];
+      const owner = ownerIdx !== undefined ? gameState.players[ownerIdx] : null;
+      const gm = tile.group ? GROUP_META[tile.group] : null;
+
+      showModal(`
+        <div class="p-5 sm:p-6 bg-gradient-to-b from-slate-50 to-white">
+          <div class="flex items-center justify-between mb-3">
+            <span class="px-3 py-1 rounded-full text-xs font-extrabold border border-slate-900 ${gm ? gm.colorBar : 'bg-amber-200'}">
+              ${gm ? `${gm.icon} ${gm.label}` : 'Petak Khusus'}
+            </span>
+            <span class="text-xs font-extrabold text-slate-500">Petak #${tile.id}</span>
+          </div>
+          <div class="text-center mb-4">
+            <div class="text-5xl mb-1.5">${tile.icon}</div>
+            <h3 class="font-display text-2xl font-bold text-slate-900">${tile.name}</h3>
+          </div>
+          ${tile.type === 'food' ? `
+            <div class="space-y-2 text-xs sm:text-sm bg-white p-3.5 rounded-2xl border-2 border-slate-900 mb-4">
+              <div><strong>Zat Gizi Utama:</strong> ${tile.nutrient}</div>
+              <div><strong>Manfaat:</strong> ${tile.benefit}</div>
+              <div><strong>Harga Beli:</strong> ${tile.price} Koin Energi • <strong>Biaya Singgah:</strong> ${tile.toll} Koin Energi</div>
+              <div><strong>Pemilik Saat Ini:</strong> ${owner ? `${owner.char.emoji} ${owner.name}` : 'Belum dimiliki (Tersedia)'}</div>
+            </div>
+          ` : `
+            <div class="p-3.5 rounded-2xl bg-white border-2 border-slate-900 text-xs sm:text-sm text-slate-700 mb-4">
+              ${tile.desc}
+            </div>
+          `}
+          <button type="button" onclick="closeModalOnly()" class="w-full py-2.5 rounded-2xl bg-slate-900 text-white font-display font-bold text-sm cursor-pointer">Tutup</button>
+        </div>
+      `);
+    }
+
+    // ==================== 12. RENDER PION, RUMAH 3D & PANEL PEMAIN ====================
+    function renderTokensOnBoard(isHopping = false) {
+      BOARD_TILES.forEach(tile => {
+        const zone = document.getElementById(`tokens-tile-${tile.id}`);
+        if (zone) zone.innerHTML = '';
+
+        const houseDock = document.getElementById(`house-dock-${tile.id}`);
+        if (houseDock) {
+          const ownerIdx = gameState.tileOwners[tile.id];
+          if (ownerIdx !== undefined && gameState.players[ownerIdx]) {
+            const owner = gameState.players[ownerIdx];
+            houseDock.innerHTML = createHouseSVG(owner.char, owner.fullPlateTokens > 0);
+          } else {
+            houseDock.innerHTML = '';
+          }
+        }
+      });
+
+      gameState.players.forEach((p, idx) => {
+        const zone = document.getElementById(`tokens-tile-${p.pos}`);
+        if (!zone) return;
+        const isCurrent = idx === gameState.currentPlayerIdx;
+        const pawn = document.createElement('div');
+        pawn.className = `pawn-3d ${isCurrent ? 'pawn-current' : ''} ${(isCurrent && isHopping) ? 'pawn-hopping' : ''}`;
+        pawn.title = `${p.name} (${p.char.name})`;
+        pawn.innerHTML = `
+          <div class="pawn-head" style="background: radial-gradient(circle at 30% 30%, #FFFFFF, ${p.char.color});">${p.char.emoji}</div>
+          <div class="pawn-stem" style="background: ${p.char.color};"></div>
+          <div class="pawn-pedestal" style="background: ${p.char.darkColor};"></div>
+        `;
+        zone.appendChild(pawn);
+      });
+    }
+
+    function calculatePlayerScore(player) {
+      return player.coins
+        + (player.ownedTiles.length * 150)
+        + (player.fullPlateTokens * 500)
+        + (player.smallTokens * 75)
+        + player.bonusPoints;
+    }
+
+    function updateAllUI() {
+      renderTokensOnBoard(false);
+
+      const activePlayer = gameState.players[gameState.currentPlayerIdx];
+      const banner = document.getElementById('turnBanner');
+      if (banner && activePlayer) {
+        const currentTile = BOARD_TILES[activePlayer.pos];
+        banner.innerHTML = `
+          <div class="flex items-center gap-2.5">
+            <div class="w-11 h-11 rounded-2xl flex items-center justify-center text-2xl border-2 border-slate-900 shadow-xs" style="background:${activePlayer.char.wallColor}">
+              ${activePlayer.char.emoji}
+            </div>
+            <div>
+              <div class="text-[10px] font-extrabold uppercase tracking-wider text-slate-700">Giliran Aktif (POV Otomatis)</div>
+              <div class="font-display text-base sm:text-xl font-bold text-slate-950">
+                ${activePlayer.name} <span class="text-xs font-bold text-slate-700">• Posisi: ${currentTile.icon} ${currentTile.name}</span>
+              </div>
+            </div>
+          </div>
+          <div class="flex items-center gap-2">
+            <span class="px-3 py-1 rounded-xl bg-white border-2 border-slate-900 font-extrabold text-xs sm:text-sm text-amber-900">
+              ⚡ ${activePlayer.coins} Kkal
+            </span>
+            <span class="px-3 py-1 rounded-xl bg-emerald-600 text-white border-2 border-slate-900 font-extrabold text-xs sm:text-sm">
+              🍽️ ${activePlayer.fullPlateTokens} Piring Lengkap
+            </span>
+          </div>
+        `;
+      }
+
+      const listEl = document.getElementById('playersListContainer');
+      if (listEl) {
+        listEl.innerHTML = gameState.players.map((p, idx) => {
+          const isTurn = idx === gameState.currentPlayerIdx;
+          const score = calculatePlayerScore(p);
+          return `
+            <div class="p-3 rounded-2xl border-2 border-slate-900 transition ${isTurn ? 'bg-gradient-to-r from-amber-200 via-yellow-100 to-emerald-100 shadow-[0_3px_0_#0F172A] scale-[1.01]' : 'bg-white'}">
+              <div class="flex items-center justify-between gap-2 mb-1.5">
+                <div class="flex items-center gap-2 min-w-0">
+                  <span class="w-8 h-8 rounded-xl flex items-center justify-center text-lg border border-slate-900 shrink-0" style="background:${p.char.wallColor}">
+                    ${p.char.emoji}
+                  </span>
+                  <div class="min-w-0">
+                    <div class="font-extrabold text-xs sm:text-sm text-slate-900 truncate flex items-center gap-1">
+                      <span>${p.name}</span>
+                      ${isTurn ? '<span class="text-[9px] px-1.5 py-0.2 rounded-full bg-rose-600 text-white">GILIRAN</span>' : ''}
+                    </div>
+                    <div class="text-[10px] text-slate-600 font-semibold truncate">Petak: ${BOARD_TILES[p.pos].name}</div>
+                  </div>
+                </div>
+                <div class="text-right shrink-0">
+                  <div class="font-extrabold text-xs sm:text-sm text-emerald-800">${p.coins} Kkal</div>
+                  <div class="text-[10px] font-bold text-slate-500">Skor: ${score}</div>
+                </div>
+              </div>
+              <div class="flex flex-wrap items-center gap-1 text-[10px] font-bold">
+                <span class="px-2 py-0.5 rounded-md bg-amber-100 text-amber-950 border border-amber-400">🏠 ${p.ownedTiles.length} Aset</span>
+                <span class="px-2 py-0.5 rounded-md bg-sky-100 text-sky-950 border border-sky-400">🥗 ${p.smallTokens} Porsi Kecil</span>
+                <span class="px-2 py-0.5 rounded-md bg-emerald-100 text-emerald-950 border border-emerald-400">🍽️ ${p.fullPlateTokens} Piring Lengkap</span>
+              </div>
+            </div>
+          `;
+        }).join('');
+      }
+    }
+
+    // ==================== 13. KONTROL MODAL, PERPINDAHAN GILIRAN & RIWAYAT ====================
+    function showModal(htmlContent) {
+      const modal = document.getElementById('gameModal');
+      const body = document.getElementById('gameModalBody');
+      if (!modal || !body) return;
+      body.innerHTML = htmlContent;
+      modal.classList.remove('hidden');
+    }
+
+    function closeModalOnly() {
+      const modal = document.getElementById('gameModal');
+      if (modal) modal.classList.add('hidden');
+    }
+
+    function closeModalAndNextTurn() {
+      closeModalOnly();
+      gameState.isRolling = false;
+      const rollBtn = document.getElementById('rollDiceBtn');
+      if (rollBtn) rollBtn.disabled = false;
+
+      if (gameState.players.length > 0) {
+        gameState.currentPlayerIdx = (gameState.currentPlayerIdx + 1) % gameState.players.length;
+        const nextPlayer = gameState.players[gameState.currentPlayerIdx];
+        updateAllUI();
+        highlightActiveTile(nextPlayer.pos);
+        updatePovForPlayer(nextPlayer, false);
+        sfx.whoosh();
+        logAction(`Giliran ${nextPlayer.char.emoji} ${nextPlayer.name}! Kamera POV diarahkan ke posisi pionmu.`);
+        showToast(`🎥 Giliran ${nextPlayer.char.emoji} ${nextPlayer.name}!`);
+      }
+    }
+
+    function openRulesModal() {
+      const m = document.getElementById('rulesModal');
+      if (m) m.classList.remove('hidden');
+    }
+
+    function closeRulesModal() {
+      const m = document.getElementById('rulesModal');
+      if (m) m.classList.add('hidden');
+    }
+
+    function logAction(msg) {
+      const ticker = document.getElementById('actionLogText');
+      if (ticker) ticker.textContent = msg;
+
+      gameState.history.unshift(msg);
+      if (gameState.history.length > 25) gameState.history.pop();
+
+      const histList = document.getElementById('historyList');
+      if (histList) {
+        histList.innerHTML = gameState.history
+          .map(item => `<li class="px-2.5 py-1.5 rounded-xl bg-white border border-slate-200 shadow-2xs">${item}</li>`)
+          .join('');
+      }
+    }
+
+    let toastTimeout = null;
+    function showToast(msg) {
+      const banner = document.getElementById('toastBanner');
+      const content = document.getElementById('toastContent');
+      if (!banner || !content) return;
+      content.textContent = msg;
+      banner.classList.remove('opacity-0', '-translate-y-3');
+      banner.classList.add('opacity-100', 'translate-y-0');
+
+      clearTimeout(toastTimeout);
+      toastTimeout = setTimeout(() => {
+        banner.classList.add('opacity-0', '-translate-y-3');
+        banner.classList.remove('opacity-100', 'translate-y-0');
+      }, 2400);
+    }
+
+    // ==================== 14. AKHIR PERMAINAN, PEMENANG & UNDUH MANDIRI ====================
+    function finishGameAndShowWinner() {
+      if (gameState.players.length === 0) return;
+      clearInterval(gameState.timerId);
+      closeModalOnly();
+
+      const ranked = [...gameState.players]
+        .map(p => ({ ...p, totalScore: calculatePlayerScore(p) }))
+        .sort((a, b) => b.totalScore - a.totalScore);
+
+      const winner = ranked[0];
+      const ann = document.getElementById('winnerAnnouncement');
+      if (ann && winner) {
+        ann.textContent = `Selamat kepada ${winner.char.emoji} ${winner.name} sebagai Juara GIZOPIA dengan ${winner.totalScore} Poin!`;
+      }
+
+      const lb = document.getElementById('finalLeaderboard');
+      if (lb) {
+        const medals = ['🥇', '🥈', '🥉', '🎖️', '🎖️', '🎖️'];
+        lb.innerHTML = ranked.map((p, idx) => `
+          <div class="p-4 rounded-2xl border-3 border-slate-900 ${idx === 0 ? 'bg-gradient-to-r from-amber-200 via-yellow-100 to-emerald-100 shadow-[0_4px_0_#0F172A]' : 'bg-white'} flex flex-wrap items-center justify-between gap-3">
+            <div class="flex items-center gap-3">
+              <span class="text-2xl sm:text-3xl">${medals[idx] || '🏅'}</span>
+              <span class="w-10 h-10 rounded-xl flex items-center justify-center text-2xl border-2 border-slate-900" style="background:${p.char.wallColor}">
+                ${p.char.emoji}
+              </span>
+              <div>
+                <div class="font-display text-lg font-bold text-slate-900">${p.name}</div>
+                <div class="text-xs text-slate-600 font-semibold">
+                  ${p.coins} Kkal • ${p.ownedTiles.length} Aset Pangan • ${p.fullPlateTokens} Piring Lengkap • ${p.smallTokens} Porsi Kecil
+                </div>
+              </div>
+            </div>
+            <div class="px-4 py-1.5 rounded-xl bg-slate-900 text-amber-300 font-display text-lg font-bold">
+              ${p.totalScore} Poin
+            </div>
+          </div>
+        `).join('');
+      }
+
+      document.getElementById('gameScreen').classList.add('hidden');
+      document.getElementById('endScreen').classList.remove('hidden');
+      sfx.good();
+    }
+
+    function confirmRestartSetup() {
+      backToSetup();
+    }
+
+    function backToSetup() {
+      clearInterval(gameState.timerId);
+      closeModalOnly();
+      document.getElementById('gameScreen').classList.add('hidden');
+      document.getElementById('endScreen').classList.add('hidden');
+      document.getElementById('setupScreen').classList.remove('hidden');
+    }
+
+    function downloadStandaloneHTML() {
+      const fullHtml = '<!DOCTYPE html>\n' + document.documentElement.outerHTML;
+      const blob = new Blob([fullHtml], { type: 'text/html;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'GIZOPIA_Monopoli_Gizi_Seimbang.html';
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      showToast('💾 File GIZOPIA_Monopoli_Gizi_Seimbang.html berhasil diunduh!');
+    }
+
+    // Pintasan keyboard Spasi untuk melempar dadu
+    window.addEventListener('keydown', (e) => {
+      if (e.code === 'Space') {
+        const gameScreen = document.getElementById('gameScreen');
+        const gameModal = document.getElementById('gameModal');
+        const rulesModal = document.getElementById('rulesModal');
+        const isTyping = ['INPUT', 'SELECT', 'TEXTAREA'].includes(document.activeElement?.tagName);
+        if (!isTyping && gameScreen && !gameScreen.classList.contains('hidden') && gameModal?.classList.contains('hidden') && rulesModal?.classList.contains('hidden')) {
+          e.preventDefault();
+          handleRollDice();
+        }
+      }
+    });
+
+    // Inisialisasi saat halaman dimuat
+    window.addEventListener('DOMContentLoaded', () => {
+      renderPlayerSetupInputs();
+      updateTopicPreview();
+      initBoardPointerControls();
+      applyCameraTransform();
+    });
+  </script>
+</body>
+</html>
